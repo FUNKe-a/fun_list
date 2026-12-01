@@ -9,7 +9,7 @@ type AppUser struct {
 	Username     string
 	Email        *string
 	PasswordHash string
-	PasswordSalt string
+	Role         string
 }
 
 type Comment struct {
@@ -35,4 +35,11 @@ type Medium struct {
 	DirectorID int64
 	ReleasedAt *int64
 	Synopsis   *string
+}
+
+type RefreshToken struct {
+	TokenHash []byte
+	UserID    int64
+	IssuedAt  int64
+	ExpiresAt int64
 }

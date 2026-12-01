@@ -1,6 +1,9 @@
 # db
 data/
 
+# env files
+.env
+
 # Python virtual environment
 .venv/
 venv/
@@ -14,3 +17,7 @@ __pycache__/
 # uv specific
 .python-version
 .uv/
+
+# local place for jwt key storage
+keys/
+
