@@ -51,6 +51,7 @@ func apiMux(h *handlers.Handler) *http.ServeMux {
 	// users (admin panel)
 	mux.HandleFunc("GET /users", admin(h.ListUsers))
 	mux.HandleFunc("PUT /users/{id}/role", admin(h.PutUserRole))
+	mux.HandleFunc("DELETE /users/{id}", admin(h.DeleteUser))
 
 	// auth
 	mux.HandleFunc("POST /auth/login", h.HandleLogin)

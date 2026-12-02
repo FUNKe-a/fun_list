@@ -23,8 +23,17 @@ INSERT INTO app_users (
 )
 RETURNING *;
 
--- name: DeleteUser :exec
+-- Delete the user's comments and refresh tokens first (foreign keys).
+-- name: DeleteUser :execrows
 DELETE FROM app_users
+WHERE user_id = ?;
+
+-- name: DeleteUserComments :exec
+DELETE FROM comments
+WHERE user_id = ?;
+
+-- name: DeleteUserRefreshTokens :exec
+DELETE FROM refresh_tokens
 WHERE user_id = ?;
 
 -- name: UpdateUser :one

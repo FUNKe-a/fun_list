@@ -19,6 +19,7 @@ func main() {
 	priv, pub := configs.ParseJWTKeys()
 	queries := model.New(db_conn)
 	handler := handlers.Handler{
+		DB:      db_conn,
 		Queries: queries,
 		Tokens:  auth.NewAuthService(priv, pub, "fun_list", 10*time.Minute, 24*time.Hour),
 	}

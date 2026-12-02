@@ -14,7 +14,9 @@ func Init(dbPath string) *sql.DB {
 		slog.Error("Failed to create directory for database.", "err", err)
 	}
 
-	db, err := sql.Open("sqlite", dbPath)
+	// SQLite ignores FOREIGN KEY constraints unless this is set on every
+	// connection; the _pragma in the DSN does that for the whole pool.
+	db, err := sql.Open("sqlite", dbPath+"?_pragma=foreign_keys(1)")
 	if err != nil {
 		slog.Error("Failed to open database.", "err", err)
 	}

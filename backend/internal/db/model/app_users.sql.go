@@ -52,13 +52,37 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (AppUser
 	return i, err
 }
 
-const deleteUser = `-- name: DeleteUser :exec
+const deleteUser = `-- name: DeleteUser :execrows
 DELETE FROM app_users
 WHERE user_id = ?
 `
 
-func (q *Queries) DeleteUser(ctx context.Context, userID int64) error {
-	_, err := q.db.ExecContext(ctx, deleteUser, userID)
+// Delete the user's comments and refresh tokens first (foreign keys).
+func (q *Queries) DeleteUser(ctx context.Context, userID int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteUser, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteUserComments = `-- name: DeleteUserComments :exec
+DELETE FROM comments
+WHERE user_id = ?
+`
+
+func (q *Queries) DeleteUserComments(ctx context.Context, userID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteUserComments, userID)
+	return err
+}
+
+const deleteUserRefreshTokens = `-- name: DeleteUserRefreshTokens :exec
+DELETE FROM refresh_tokens
+WHERE user_id = ?
+`
+
+func (q *Queries) DeleteUserRefreshTokens(ctx context.Context, userID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteUserRefreshTokens, userID)
 	return err
 }
 

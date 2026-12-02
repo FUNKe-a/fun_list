@@ -97,3 +97,67 @@ func (h *Handler) PutUserRole(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, user)
 }
+
+// DELETE /api/users/{id}   (admin only)
+//
+// Also deletes the user's comments and logs them out everywhere (their
+// refresh tokens). Their current access token keeps working until it
+// expires (up to 10 minutes), but can't be refreshed.
+// Admins can't be deleted: demote them to user or moderator first.
+func (h *Handler) DeleteUser(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if id == userIDFrom(claimsFrom(r)) {
+		writeError(w, http.StatusConflict, "you can't delete yourself")
+		return
+	}
+
+	tx, err := h.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		slog.Error("begin tx", "error", err)
+		writeError(w, http.StatusInternalServerError, "failed to delete user")
+		return
+	}
+	defer tx.Rollback() // no-op after Commit
+	q := h.Queries.WithTx(tx)
+
+	user, err := q.GetUserByUserID(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "user not found")
+			return
+		}
+		slog.Error("get user", "error", err)
+		writeError(w, http.StatusInternalServerError, "failed to delete user")
+		return
+	}
+	if user.Role == "admin" {
+		writeError(w, http.StatusConflict, "admins can't be deleted; change their role first")
+		return
+	}
+
+	if err := q.DeleteUserComments(r.Context(), id); err != nil {
+		slog.Error("delete user comments", "error", err)
+		writeError(w, http.StatusInternalServerError, "failed to delete user")
+		return
+	}
+	if err := q.DeleteUserRefreshTokens(r.Context(), id); err != nil {
+		slog.Error("delete user refresh tokens", "error", err)
+		writeError(w, http.StatusInternalServerError, "failed to delete user")
+		return
+	}
+	if _, err := q.DeleteUser(r.Context(), id); err != nil {
+		slog.Error("delete user", "error", err)
+		writeError(w, http.StatusInternalServerError, "failed to delete user")
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
+		slog.Error("commit delete user", "error", err)
+		writeError(w, http.StatusInternalServerError, "failed to delete user")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

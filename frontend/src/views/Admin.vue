@@ -57,6 +57,34 @@ async function changeRole(u, select) {
     saving.value = { ...saving.value, [u.user_id]: false }
   }
 }
+
+async function deleteUser(u) {
+  if (!confirm(`Delete ${u.username}? Their reviews will be deleted too. This can't be undone.`)) return
+
+  saving.value = { ...saving.value, [u.user_id]: true }
+  rowError.value = { ...rowError.value, [u.user_id]: '' }
+  try {
+    const res = await apiFetch(`/api/users/${u.user_id}`, { method: 'DELETE' })
+    if (!res.ok) {
+      const data = await res.json().catch(() => null)
+      throw new Error(data?.error || 'Failed to delete user.')
+    }
+    // Reload so the page fills back up (and steps back if it's now empty)
+    if (items.value.length === 1 && page.value > 1) goTo(page.value - 1)
+    else await reload()
+  } catch (e) {
+    rowError.value = { ...rowError.value, [u.user_id]: e.message }
+  } finally {
+    saving.value = { ...saving.value, [u.user_id]: false }
+  }
+}
+
+// Why a row can't be deleted, or '' if it can
+function deleteBlocked(u) {
+  if (u.user_id === user.value?.id) return "You can't delete yourself"
+  if (u.role === 'admin') return 'Change their role first to delete an admin'
+  return ''
+}
 </script>
 
 <template>
@@ -67,7 +95,7 @@ async function changeRole(u, select) {
     </header>
 
     <p class="hint">
-      Moderators can delete any review. Admins can also change roles here.
+      Moderators can delete any review. Admins can also change roles and delete users here.
       A new role takes effect within about 10 minutes.
     </p>
 
@@ -95,10 +123,11 @@ async function changeRole(u, select) {
         <table>
           <thead>
             <tr>
-              <th scope="col">ID</th>
+              <th scope="col" class="id">ID</th>
               <th scope="col">Username</th>
               <th scope="col" class="email">Email</th>
               <th scope="col">Role</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
             </tr>
           </thead>
           <tbody>
@@ -121,6 +150,17 @@ async function changeRole(u, select) {
                   <option v-for="r in ROLES" :key="r" :value="r">{{ r }}</option>
                 </select>
                 <p v-if="rowError[u.user_id]" class="error">{{ rowError[u.user_id] }}</p>
+              </td>
+              <td class="actions">
+                <button
+                  class="danger"
+                  :disabled="!!deleteBlocked(u) || saving[u.user_id]"
+                  :title="deleteBlocked(u)"
+                  :aria-label="`Delete ${u.username}`"
+                  @click="deleteUser(u)"
+                >
+                  Delete
+                </button>
               </td>
             </tr>
           </tbody>
@@ -270,6 +310,39 @@ select:disabled {
   opacity: 0.5;
 }
 
+.actions {
+  text-align: right;
+}
+
+.danger {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid rgba(255, 107, 107, 0.4);
+  border-radius: calc(var(--radius, 8px) - 2px);
+  background: transparent;
+  color: #ff6b6b;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.danger:hover:not(:disabled) {
+  background: rgba(255, 107, 107, 0.1);
+}
+
+.danger:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 .error {
   margin: 0.3rem 0 0;
   color: #ff6b6b;
@@ -303,6 +376,7 @@ select:disabled {
 
 /* No room for an email column: show it under the username instead */
 @media (max-width: 600px) {
+  .id,
   .email {
     display: none;
   }
