@@ -13,7 +13,7 @@ import (
 )
 
 func main() {
-	db_conn := db.Init("db/data.db")
+	db_conn := db.Init("data/data.db")
 	defer db_conn.Close()
 
 	priv, pub := configs.ParseJWTKeys()

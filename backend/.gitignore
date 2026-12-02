@@ -1,2 +1,4 @@
-# db
-db/
+# ingore db data
+/data/
+
+/keys/
