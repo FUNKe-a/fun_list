@@ -30,6 +30,7 @@ func apiMux(h *handlers.Handler) *http.ServeMux {
 	mux.HandleFunc("POST /directors", staff(h.PostDirector))
 	mux.HandleFunc("PUT /directors/{id}", staff(h.PutDirector))
 	mux.HandleFunc("DELETE /directors/{id}", staff(h.DeleteDirector))
+	mux.HandleFunc("GET /directors/{id}/media", h.ListDirectorMedia)
 
 	// media
 	mux.HandleFunc("GET /media", h.ListMedia)
@@ -38,12 +39,13 @@ func apiMux(h *handlers.Handler) *http.ServeMux {
 	mux.HandleFunc("PUT /media/{id}", staff(h.PutMedia))
 	mux.HandleFunc("DELETE /media/{id}", staff(h.DeleteMedia))
 
-	// comments (ownership is checked inside the handlers)
-	mux.HandleFunc("GET /comments", h.ListComments)
-	mux.HandleFunc("GET /comments/{id}", h.GetComment)
-	mux.HandleFunc("POST /comments", h.ValidateToken(h.PostComment))
-	mux.HandleFunc("PUT /comments/{id}", h.ValidateToken(h.PutComment))
-	mux.HandleFunc("DELETE /comments/{id}", h.ValidateToken(h.DeleteComment))
+	// comments live under the media they belong to.
+	// (ownership is checked inside the handlers)
+	mux.HandleFunc("GET /media/{mediaID}/comments", h.ListComments)
+	mux.HandleFunc("POST /media/{mediaID}/comments", h.ValidateToken(h.PostComment))
+	mux.HandleFunc("GET /media/{mediaID}/comments/{commentID}", h.GetComment)
+	mux.HandleFunc("PUT /media/{mediaID}/comments/{commentID}", h.ValidateToken(h.PutComment))
+	mux.HandleFunc("DELETE /media/{mediaID}/comments/{commentID}", h.ValidateToken(h.DeleteComment))
 
 	// auth
 	mux.HandleFunc("POST /auth/login", h.HandleLogin)
@@ -51,8 +53,6 @@ func apiMux(h *handlers.Handler) *http.ServeMux {
 	mux.HandleFunc("POST /auth/logout", h.HandleLogout)
 	mux.HandleFunc("POST /auth/refresh", h.HandleRefresh)
 	mux.HandleFunc("GET /auth/me", h.ValidateToken(h.HandleMe))
-
-	mux.HandleFunc("GET /api/directors/{id}/media", h.ListDirectorMedia)
 
 	return mux
 }

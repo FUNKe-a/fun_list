@@ -20,13 +20,18 @@ import (
 // helpers
 // ---------------------------------------------------------------------------
 
-func pathID(w http.ResponseWriter, r *http.Request) (int64, bool) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+// pathInt reads a positive integer path value like {id} or {mediaID}.
+func pathInt(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue(name), 10, 64)
 	if err != nil || id <= 0 {
-		writeError(w, http.StatusBadRequest, "invalid id")
+		writeError(w, http.StatusBadRequest, "invalid "+name)
 		return 0, false
 	}
 	return id, true
+}
+
+func pathID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	return pathInt(w, r, "id")
 }
 
 // userIDFrom returns the logged-in user's id from the token claims.
@@ -76,20 +81,16 @@ func parsePaging(w http.ResponseWriter, r *http.Request) (page, pageSize int64, 
 // Comments
 // ---------------------------------------------------------------------------
 
-// commentInput is what clients may send. user_id and media_id are NOT taken
-// from an update body: the owner comes from the token, the media can't change.
+// commentInput is what clients may send. user_id and media_id are never taken
+// from the body: the owner comes from the token, the media from the URL.
 type commentInput struct {
-	MediaID int64  `json:"media_id"`
 	Content string `json:"content"`
 	Rating  int64  `json:"rating"`
 }
 
-func (in *commentInput) validate(requireMedia bool) []string {
+func (in *commentInput) validate() []string {
 	var errs []string
 	in.Content = strings.TrimSpace(in.Content)
-	if requireMedia && in.MediaID <= 0 {
-		errs = append(errs, "media_id is required.")
-	}
 	if in.Content == "" {
 		errs = append(errs, "Comment cannot be empty.")
 	}
@@ -102,36 +103,71 @@ func (in *commentInput) validate(requireMedia bool) []string {
 	return errs
 }
 
-// GET /api/comments/{id}
-func (h *Handler) GetComment(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r)
-	if !ok {
-		return
+// requireMedia answers 404 if the media in the URL doesn't exist, so lists
+// for unknown media aren't a misleading empty [].
+func (h *Handler) requireMedia(w http.ResponseWriter, r *http.Request, mediaID int64) bool {
+	if _, err := h.Queries.GetMedia(r.Context(), mediaID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "media not found")
+			return false
+		}
+		slog.Error("get media", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return false
 	}
-	comm, err := h.Queries.GetComment(r.Context(), id)
+	return true
+}
+
+// loadComment reads {mediaID} and {commentID} from the URL and fetches the
+// comment. A comment that exists but belongs to other media is a 404 too:
+// /media/1/comments/42 must not reach a comment on /media/7.
+func (h *Handler) loadComment(w http.ResponseWriter, r *http.Request) (model.GetCommentRow, bool) {
+	mediaID, ok := pathInt(w, r, "mediaID")
+	if !ok {
+		return model.GetCommentRow{}, false
+	}
+	commentID, ok := pathInt(w, r, "commentID")
+	if !ok {
+		return model.GetCommentRow{}, false
+	}
+
+	comm, err := h.Queries.GetComment(r.Context(), commentID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "comment not found")
-			return
+			return comm, false
 		}
+		slog.Error("get comment", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
+		return comm, false
+	}
+	if comm.MediaID != mediaID {
+		writeError(w, http.StatusNotFound, "comment not found")
+		return comm, false
+	}
+	return comm, true
+}
+
+// GET /api/media/{mediaID}/comments/{commentID}
+func (h *Handler) GetComment(w http.ResponseWriter, r *http.Request) {
+	comm, ok := h.loadComment(w, r)
+	if !ok {
 		return
 	}
 	writeJSON(w, http.StatusOK, comm)
 }
 
-// GET /api/comments?media_id=1&before=0&page_size=20
-// Returns {"comments": [...], "next_before": <id or null>}.
+// GET /api/media/{mediaID}/comments?before=0&page_size=20
+// Returns {"comments": [...], "next_before": <id or null>}, newest first.
 // For the next page, call again with before=next_before.
 func (h *Handler) ListComments(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-
-	mediaID, err := strconv.ParseInt(q.Get("media_id"), 10, 64)
-	if err != nil || mediaID <= 0 {
-		writeError(w, http.StatusBadRequest, "invalid media_id")
+	mediaID, ok := pathInt(w, r, "mediaID")
+	if !ok {
 		return
 	}
+	q := r.URL.Query()
 
+	var err error
 	before := int64(math.MaxInt64) // first page
 	if v := q.Get("before"); v != "" && v != "0" {
 		if before, err = strconv.ParseInt(v, 10, 64); err != nil || before <= 0 {
@@ -148,6 +184,10 @@ func (h *Handler) ListComments(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	pageSize = min(pageSize, 100)
+
+	if !h.requireMedia(w, r, mediaID) {
+		return
+	}
 
 	rows, err := h.Queries.ListMediaComments(r.Context(), model.ListMediaCommentsParams{
 		MediaID:  mediaID,
@@ -171,29 +211,33 @@ func (h *Handler) ListComments(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"comments": rows, "next_before": next})
 }
 
-// POST /api/comments   {"media_id", "content", "rating"}   (ValidateToken)
+// POST /api/media/{mediaID}/comments   {"content", "rating"}   (ValidateToken)
 func (h *Handler) PostComment(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r)
+	mediaID, ok := pathInt(w, r, "mediaID")
+	if !ok {
+		return
+	}
 
 	var in commentInput
 	if err := readJSON(w, r, &in); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if errs := in.validate(true); len(errs) > 0 {
+	if errs := in.validate(); len(errs) > 0 {
 		writeErrors(w, errs)
 		return
 	}
 
 	comm, err := h.Queries.CreateComment(r.Context(), model.CreateCommentParams{
 		UserID:  userIDFrom(c),
-		MediaID: in.MediaID,
+		MediaID: mediaID,
 		Content: in.Content,
 		Rating:  in.Rating,
 	})
 	if err != nil {
 		if isFKError(err) {
-			writeError(w, http.StatusUnprocessableEntity, "media does not exist")
+			writeError(w, http.StatusNotFound, "media not found")
 			return
 		}
 		slog.Error("create comment", "error", err)
@@ -202,7 +246,7 @@ func (h *Handler) PostComment(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Same shape as GET/list, so Vue can drop it straight into the list.
-	w.Header().Set("Location", fmt.Sprintf("/api/comments/%d", comm.CommentID))
+	w.Header().Set("Location", fmt.Sprintf("/api/media/%d/comments/%d", mediaID, comm.CommentID))
 	writeJSON(w, http.StatusCreated, model.GetCommentRow{
 		CommentID: comm.CommentID,
 		UserID:    comm.UserID,
@@ -214,21 +258,12 @@ func (h *Handler) PostComment(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// PUT /api/comments/{id}   {"content", "rating"}   (ValidateToken, owner only)
+// PUT /api/media/{mediaID}/comments/{commentID}   {"content", "rating"}
+// (ValidateToken, owner only)
 func (h *Handler) PutComment(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r)
-	id, ok := pathID(w, r)
+	existing, ok := h.loadComment(w, r)
 	if !ok {
-		return
-	}
-
-	existing, err := h.Queries.GetComment(r.Context(), id)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			writeError(w, http.StatusNotFound, "comment not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 	if existing.UserID != userIDFrom(c) {
@@ -241,7 +276,7 @@ func (h *Handler) PutComment(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if errs := in.validate(false); len(errs) > 0 {
+	if errs := in.validate(); len(errs) > 0 {
 		writeErrors(w, errs)
 		return
 	}
@@ -249,7 +284,7 @@ func (h *Handler) PutComment(w http.ResponseWriter, r *http.Request) {
 	comm, err := h.Queries.UpdateComment(r.Context(), model.UpdateCommentParams{
 		Content:   in.Content,
 		Rating:    in.Rating,
-		CommentID: id,
+		CommentID: existing.CommentID,
 	})
 	if err != nil {
 		slog.Error("update comment", "error", err)
@@ -262,21 +297,12 @@ func (h *Handler) PutComment(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, existing)
 }
 
-// DELETE /api/comments/{id}   (ValidateToken; owner, moderator or admin)
+// DELETE /api/media/{mediaID}/comments/{commentID}
+// (ValidateToken; owner, moderator or admin)
 func (h *Handler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r)
-	id, ok := pathID(w, r)
+	comm, ok := h.loadComment(w, r)
 	if !ok {
-		return
-	}
-
-	comm, err := h.Queries.GetComment(r.Context(), id)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			writeError(w, http.StatusNotFound, "comment not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 	if !isStaff(c) && comm.UserID != userIDFrom(c) {
@@ -284,7 +310,8 @@ func (h *Handler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.Queries.DeleteComment(r.Context(), id); err != nil {
+	if err := h.Queries.DeleteComment(r.Context(), comm.CommentID); err != nil {
+		slog.Error("delete comment", "error", err)
 		writeError(w, http.StatusInternalServerError, "failed to delete comment")
 		return
 	}
