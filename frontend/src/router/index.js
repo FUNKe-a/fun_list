@@ -11,7 +11,7 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', name: 'home', component: HomeView },
-    { path: '/media', name: 'media', component: MediaView },
+    { path: '/media', name: 'media', component: MediaView, meta: { requiresAuth: true } },
     { path: '/directors', name: 'directors', component: DirectorsView },
     { path: '/login', name: 'login', component: LoginView },
     { path: '/register', name: 'register', component: RegisterView },
@@ -19,10 +19,16 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
-  if (!checked.value) await fetchUser()
+  const needsLogin = to.meta.requiresAuth || to.meta.roles
 
-  if (to.meta.requiresAuth && !isLoggedIn.value) {
+  if (!checked.value || needsLogin) await fetchUser()
+
+  if (needsLogin && !isLoggedIn.value) {
     return { path: '/login', query: { redirect: to.fullPath } }
+  }
+
+  if (to.meta.roles && !to.meta.roles.includes(user.value.role)) {
+    return '/'
   }
 
   if ((to.path === '/login' || to.path === '/register') && isLoggedIn.value) {

@@ -4,9 +4,37 @@ export const user = ref(null)
 export const checked = ref(false)
 export const isLoggedIn = computed(() => user.value !== null)
 
+let refreshPromise = null
+
+function refreshSession() {
+  if (!refreshPromise) {
+    refreshPromise = fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => { refreshPromise = null })
+  }
+  return refreshPromise
+}
+
+export async function apiFetch(url, options = {}) {
+  const opts = { credentials: 'include', ...options }
+
+  let res = await fetch(url, opts)
+
+  if (res.status === 401) {
+    if (await refreshSession()) {
+      res = await fetch(url, opts)
+    } else {
+      user.value = null
+    }
+  }
+
+  return res
+}
+
 export async function fetchUser() {
   try {
-    const res = await fetch('/api/auth/me', { credentials: 'include' })
+    const res = await apiFetch('/api/auth/me')
     user.value = res.ok ? await res.json() : null
   } catch {
     user.value = null
@@ -22,17 +50,17 @@ export async function login(username, password) {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password}),
+      body: JSON.stringify({ username, password }),
     })
-    } catch {
-      throw new Error('Could not reach the server')
-    }
+  } catch {
+    throw new Error('Could not reach the server')
+  }
 
-    if (!res.ok) {
-      throw new Error(res.status === 401 ? 'Wrong username or password' : 'Login failed')
-    }
+  if (!res.ok) {
+    throw new Error(res.status === 401 ? 'Wrong username or password' : 'Login failed')
+  }
 
-    await fetchUser()
+  await fetchUser()
 }
 
 export async function register(username, password, email = '') {
@@ -53,10 +81,17 @@ export async function register(username, password, email = '') {
 
   if (!res.ok) {
     if (res.status === 409) throw new Error('That username or email is already taken')
-
     const data = await res.json().catch(() => null)
     throw new Error(data?.message || 'Registration failed')
   }
 
   await login(username, password)
+}
+
+export async function logout() {
+  try {
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
+  } finally {
+    user.value = null
+  }
 }
