@@ -23,6 +23,7 @@ func CreateMux(h *handlers.Handler) *http.ServeMux {
 func apiMux(h *handlers.Handler) *http.ServeMux {
 	mux := http.NewServeMux()
 	staff := h.ValidateRole("moderator", "admin")
+	admin := h.ValidateRole("admin")
 
 	// directors
 	mux.HandleFunc("GET /directors", h.ListDirectors)
@@ -46,6 +47,10 @@ func apiMux(h *handlers.Handler) *http.ServeMux {
 	mux.HandleFunc("GET /media/{mediaID}/comments/{commentID}", h.GetComment)
 	mux.HandleFunc("PUT /media/{mediaID}/comments/{commentID}", h.ValidateToken(h.PutComment))
 	mux.HandleFunc("DELETE /media/{mediaID}/comments/{commentID}", h.ValidateToken(h.DeleteComment))
+
+	// users (admin panel)
+	mux.HandleFunc("GET /users", admin(h.ListUsers))
+	mux.HandleFunc("PUT /users/{id}/role", admin(h.PutUserRole))
 
 	// auth
 	mux.HandleFunc("POST /auth/login", h.HandleLogin)

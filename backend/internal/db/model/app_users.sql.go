@@ -9,6 +9,19 @@ import (
 	"context"
 )
 
+const countUsers = `-- name: CountUsers :one
+SELECT COUNT(*) FROM app_users
+WHERE username LIKE '%' || CAST(?1 AS TEXT) || '%'
+   OR email LIKE '%' || CAST(?1 AS TEXT) || '%'
+`
+
+func (q *Queries) CountUsers(ctx context.Context, q_ string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUsers, q_)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createUser = `-- name: CreateUser :one
 INSERT INTO app_users (
 	username, email,
@@ -136,6 +149,57 @@ func (q *Queries) ListUsers(ctx context.Context) ([]AppUser, error) {
 	return items, nil
 }
 
+const listUsersPage = `-- name: ListUsersPage :many
+SELECT user_id, username, email, role FROM app_users
+WHERE username LIKE '%' || CAST(?1 AS TEXT) || '%'
+   OR email LIKE '%' || CAST(?1 AS TEXT) || '%'
+ORDER BY user_id
+LIMIT ?3 OFFSET ?2
+`
+
+type ListUsersPageParams struct {
+	Q        string `json:"q"`
+	Offset   int64  `json:"offset"`
+	PageSize int64  `json:"page_size"`
+}
+
+type ListUsersPageRow struct {
+	UserID   int64   `json:"user_id"`
+	Username string  `json:"username"`
+	Email    *string `json:"email"`
+	Role     string  `json:"role"`
+}
+
+// Admin panel. Never selects password_hash.
+// q filters by username or email (” matches everyone).
+func (q *Queries) ListUsersPage(ctx context.Context, arg ListUsersPageParams) ([]ListUsersPageRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUsersPage, arg.Q, arg.Offset, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUsersPageRow
+	for rows.Next() {
+		var i ListUsersPageRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Username,
+			&i.Email,
+			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateUser = `-- name: UpdateUser :one
 UPDATE app_users
 set username = ?,
@@ -168,6 +232,37 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (AppUser
 		&i.Username,
 		&i.Email,
 		&i.PasswordHash,
+		&i.Role,
+	)
+	return i, err
+}
+
+const updateUserRole = `-- name: UpdateUserRole :one
+UPDATE app_users
+SET role = ?1
+WHERE user_id = ?2
+RETURNING user_id, username, email, role
+`
+
+type UpdateUserRoleParams struct {
+	Role   string `json:"role"`
+	UserID int64  `json:"user_id"`
+}
+
+type UpdateUserRoleRow struct {
+	UserID   int64   `json:"user_id"`
+	Username string  `json:"username"`
+	Email    *string `json:"email"`
+	Role     string  `json:"role"`
+}
+
+func (q *Queries) UpdateUserRole(ctx context.Context, arg UpdateUserRoleParams) (UpdateUserRoleRow, error) {
+	row := q.db.QueryRowContext(ctx, updateUserRole, arg.Role, arg.UserID)
+	var i UpdateUserRoleRow
+	err := row.Scan(
+		&i.UserID,
+		&i.Username,
+		&i.Email,
 		&i.Role,
 	)
 	return i, err

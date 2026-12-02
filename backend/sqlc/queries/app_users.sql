@@ -35,3 +35,23 @@ password_hash = ?,
 role = ?
 WHERE user_id = ?
 RETURNING *;
+
+-- Admin panel. Never selects password_hash.
+-- q filters by username or email ('' matches everyone).
+-- name: ListUsersPage :many
+SELECT user_id, username, email, role FROM app_users
+WHERE username LIKE '%' || CAST(sqlc.arg('q') AS TEXT) || '%'
+   OR email LIKE '%' || CAST(sqlc.arg('q') AS TEXT) || '%'
+ORDER BY user_id
+LIMIT sqlc.arg('page_size') OFFSET sqlc.arg('offset');
+
+-- name: CountUsers :one
+SELECT COUNT(*) FROM app_users
+WHERE username LIKE '%' || CAST(sqlc.arg('q') AS TEXT) || '%'
+   OR email LIKE '%' || CAST(sqlc.arg('q') AS TEXT) || '%';
+
+-- name: UpdateUserRole :one
+UPDATE app_users
+SET role = sqlc.arg('role')
+WHERE user_id = sqlc.arg('user_id')
+RETURNING user_id, username, email, role;

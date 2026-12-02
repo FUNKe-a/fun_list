@@ -35,7 +35,8 @@ export function usePagedList(endpoint, pageSize = 20, { scrollToTop = true } = {
     error.value = ''
 
     try {
-      const res = await apiFetch(`${url.value}?page=${page.value}&page_size=${pageSize}`)
+      const sep = url.value.includes('?') ? '&' : '?'   // endpoint may already have ?q=…
+      const res = await apiFetch(`${url.value}${sep}page=${page.value}&page_size=${pageSize}`)
       if (!res.ok) throw new Error(`Failed to load (${res.status})`)
       const data = await res.json()
 

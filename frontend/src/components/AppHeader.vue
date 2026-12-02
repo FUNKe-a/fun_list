@@ -54,6 +54,7 @@ async function handleLogout() {
     <nav class="tabs">
       <RouterLink to="/media" class="tab">Media</RouterLink>
       <RouterLink to="/directors" class="tab">Directors</RouterLink>
+      <RouterLink v-if="user?.role === 'admin'" to="/admin" class="tab">Admin</RouterLink>
     </nav>
 
     <!-- show nothing until we know if they're logged in (no flicker) -->

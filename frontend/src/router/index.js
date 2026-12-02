@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { checked, isLoggedIn, fetchUser } from '../composables/auth'
+import { user, checked, isLoggedIn, fetchUser } from '../composables/auth'
 
 import HomeView from '../views/Home.vue'
 import MediaView from '../views/Media.vue'
@@ -8,6 +8,7 @@ import DirectorsView from '../views/Directors.vue'
 import DirectorDetailView from '../views/DirectorDetail.vue'
 import LoginView from '../views/Login.vue'
 import RegisterView from '../views/Register.vue'
+import AdminView from '../views/Admin.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -19,6 +20,7 @@ const router = createRouter({
     { path: '/directors/:id', component: DirectorDetailView },
     { path: '/login', name: 'login', component: LoginView },
     { path: '/register', name: 'register', component: RegisterView },
+    { path: '/admin', name: 'admin', component: AdminView, meta: { roles: ['admin'] } },
   ],
 })
 
