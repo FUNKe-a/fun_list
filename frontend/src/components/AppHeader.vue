@@ -6,42 +6,58 @@ import { user, checked, isLoggedIn, logout } from '../composables/auth'
 const route = useRoute()
 const router = useRouter()
 
+// Desktop: the account dropdown. Phones: the whole menu panel.
+// Only one of the two is ever visible, depending on the screen width.
 const menuOpen = ref(false)
-const menuRef = ref(null)   // template ref to the menu wrapper
+const mobileOpen = ref(false)
+const menuRef = ref(null)   // template ref to the desktop account menu
 
 function toggleMenu() {
   menuOpen.value = !menuOpen.value
 }
 
-function closeMenu() {
-  menuOpen.value = false
+function toggleMobile() {
+  mobileOpen.value = !mobileOpen.value
 }
 
-// Close when clicking anywhere outside the menu
+function closeMenus() {
+  menuOpen.value = false
+  mobileOpen.value = false
+}
+
+// Close the desktop dropdown when clicking anywhere outside it
 function onClickOutside(e) {
-  if (menuRef.value && !menuRef.value.contains(e.target)) closeMenu()
+  if (menuRef.value && !menuRef.value.contains(e.target)) menuOpen.value = false
 }
 
 // Close on Escape
 function onKeydown(e) {
-  if (e.key === 'Escape') closeMenu()
+  if (e.key === 'Escape') closeMenus()
+}
+
+// If the window grows past the phone breakpoint, don't leave the panel open
+const desktop = window.matchMedia('(min-width: 641px)')
+function onBreakpoint(e) {
+  if (e.matches) mobileOpen.value = false
 }
 
 onMounted(() => {
   document.addEventListener('click', onClickOutside)
   document.addEventListener('keydown', onKeydown)
+  desktop.addEventListener('change', onBreakpoint)
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', onClickOutside)
   document.removeEventListener('keydown', onKeydown)
+  desktop.removeEventListener('change', onBreakpoint)
 })
 
 // Close when navigating to another page (e.g. clicking "Profile")
-watch(() => route.fullPath, closeMenu)
+watch(() => route.fullPath, closeMenus)
 
 async function handleLogout() {
-  closeMenu()
+  closeMenus()
   await logout()
   router.push('/')
 }
@@ -51,7 +67,8 @@ async function handleLogout() {
   <header class="app-header">
     <RouterLink to="/" class="logo">FunList</RouterLink>
 
-    <nav class="tabs">
+    <!-- ─── Desktop ─── -->
+    <nav class="tabs" aria-label="Main">
       <RouterLink to="/media" class="tab">Media</RouterLink>
       <RouterLink to="/directors" class="tab">Directors</RouterLink>
       <RouterLink v-if="user?.role === 'admin'" to="/users" class="tab">Users</RouterLink>
@@ -66,7 +83,7 @@ async function handleLogout() {
           :aria-expanded="menuOpen"
           @click="toggleMenu"
         >
-          {{ user.username }}
+          <span class="username">{{ user.username }}</span>
           <span class="caret" :class="{ open: menuOpen }">▾</span>
         </button>
 
@@ -77,6 +94,43 @@ async function handleLogout() {
       </div>
 
       <RouterLink v-else to="/login" class="account-button">Log in</RouterLink>
+    </div>
+
+    <!-- ─── Phones ─── -->
+    <button
+      class="menu-toggle"
+      :aria-expanded="mobileOpen"
+      aria-controls="mobile-menu"
+      :aria-label="mobileOpen ? 'Close menu' : 'Open menu'"
+      @click="toggleMobile"
+    >
+      <span class="bars" :class="{ open: mobileOpen }" aria-hidden="true">
+        <span /><span /><span />
+      </span>
+    </button>
+
+    <div v-if="mobileOpen" class="backdrop" aria-hidden="true" @click="closeMenus" />
+
+    <div v-if="mobileOpen" id="mobile-menu" class="mobile-menu">
+      <nav class="mobile-links" aria-label="Main">
+        <RouterLink to="/media" class="mobile-link">Media</RouterLink>
+        <RouterLink to="/directors" class="mobile-link">Directors</RouterLink>
+        <RouterLink v-if="user?.role === 'admin'" to="/users" class="mobile-link">Users</RouterLink>
+      </nav>
+
+      <div v-if="checked" class="mobile-account">
+        <template v-if="isLoggedIn">
+          <p class="signed-in">
+            Signed in as <strong>{{ user.username }}</strong>
+          </p>
+          <RouterLink to="/profile" class="mobile-link">Profile</RouterLink>
+          <button class="mobile-link" @click="handleLogout">Log out</button>
+        </template>
+        <template v-else>
+          <RouterLink to="/login" class="mobile-link">Log in</RouterLink>
+          <RouterLink to="/register" class="mobile-link">Sign up</RouterLink>
+        </template>
+      </div>
     </div>
   </header>
 </template>
@@ -156,6 +210,14 @@ async function handleLogout() {
   background: rgba(255, 255, 255, 0.06);
 }
 
+/* A very long username can't push the header wider than the screen */
+.username {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .caret {
   font-size: 0.8em;
   transition: transform 0.15s;
@@ -197,21 +259,137 @@ async function handleLogout() {
   background: rgba(255, 255, 255, 0.08);
 }
 
-@media (max-width: 500px) {
+/* ─── Phone menu (hidden on desktop) ─── */
+
+.menu-toggle,
+.mobile-menu,
+.backdrop {
+  display: none;
+}
+
+@media (max-width: 640px) {
   .app-header {
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    padding: 0.75rem 1rem;
+    padding: 0.5rem 0.5rem 0.5rem 1rem;
+    gap: 0.5rem;
   }
 
-  .tabs {
-    order: 3;
+  .tabs,
+  .account {
+    display: none;
+  }
+
+  /* Hamburger: 44px square so it's an easy tap target */
+  .menu-toggle {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: auto;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius, 8px);
+    background: transparent;
+    color: var(--text, #f5f5f5);
+    cursor: pointer;
+  }
+
+  .menu-toggle:hover,
+  .menu-toggle[aria-expanded='true'] {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .bars {
+    position: relative;
+    width: 20px;
+    height: 14px;
+  }
+
+  .bars span {
+    position: absolute;
+    left: 0;
     width: 100%;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    transition: transform 0.2s, opacity 0.2s, top 0.2s;
   }
 
-  .tab {
-    flex: 1;
-    text-align: center;
+  .bars span:nth-child(1) { top: 0; }
+  .bars span:nth-child(2) { top: 6px; }
+  .bars span:nth-child(3) { top: 12px; }
+
+  /* ☰ turns into ✕ */
+  .bars.open span:nth-child(1) { top: 6px; transform: rotate(45deg); }
+  .bars.open span:nth-child(2) { opacity: 0; }
+  .bars.open span:nth-child(3) { top: 6px; transform: rotate(-45deg); }
+
+  /* Dims the page behind the menu; tapping it closes the menu */
+  .backdrop {
+    display: block;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.5);
+  }
+
+  .mobile-menu {
+    display: block;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    max-height: calc(100vh - 100%);
+    overflow-y: auto;
+    padding: 0.5rem;
+    background: var(--surface, #1f1f1f);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4);
+  }
+
+  .mobile-links,
+  .mobile-account {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mobile-account {
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .mobile-link {
+    display: block;
+    width: 100%;
+    padding: 0.8rem 0.75rem;
+    border: none;
+    border-radius: var(--radius, 8px);
+    background: none;
+    color: var(--text, #f5f5f5);
+    font: inherit;
+    font-weight: 500;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .mobile-link:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .mobile-link.router-link-active {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--accent, #f5c518);
+  }
+
+  .signed-in {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.85rem;
+    opacity: 0.6;
+    overflow-wrap: anywhere;
   }
 }
 </style>
