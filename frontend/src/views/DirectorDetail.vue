@@ -5,6 +5,7 @@ import { apiFetch } from '../composables/auth'
 import { usePagedList } from '../composables/usePagedList'
 import { toYear, initials } from '../utils/format'
 import MediaCard from '../components/MediaCard.vue'
+import StaffDeleteButton from '../components/StaffDeleteButton.vue'
 
 const route = useRoute()
 
@@ -81,7 +82,14 @@ async function changePage(p) {
     </div>
 
     <template v-else-if="director">
-      <RouterLink to="/directors" class="back">← All directors</RouterLink>
+      <div class="top-bar">
+        <RouterLink to="/directors" class="back">← All directors</RouterLink>
+        <StaffDeleteButton
+          :url="`/api/directors/${director.director_id}`"
+          :confirm-text="`Delete ${director.name}? This can't be undone.`"
+          redirect="/directors"
+        />
+      </div>
 
       <!-- ─── Top: avatar + info ─── -->
       <div class="hero">
@@ -140,9 +148,17 @@ async function changePage(p) {
   opacity: 0.8;
 }
 
+/* Back link on the left, staff-only Delete on the right */
+.top-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
 .back {
   display: inline-block;
-  margin-bottom: 1.25rem;
   color: var(--text, #f5f5f5);
   opacity: 0.6;
   text-decoration: none;

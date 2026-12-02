@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiFetch, user, isLoggedIn } from '../composables/auth'
 import { toYear, formatDate } from '../utils/format'
+import StaffDeleteButton from '../components/StaffDeleteButton.vue'
 
 const route = useRoute()
 
@@ -212,7 +213,14 @@ async function deleteComment(comment) {
     </div>
 
     <template v-else-if="media">
-      <RouterLink to="/media" class="back">← All media</RouterLink>
+      <div class="top-bar">
+        <RouterLink to="/media" class="back">← All media</RouterLink>
+        <StaffDeleteButton
+          :url="`/api/media/${media.media_id}`"
+          :confirm-text="`Delete “${media.title}”? All of its reviews will be deleted too. This can't be undone.`"
+          redirect="/media"
+        />
+      </div>
 
       <!-- ─── Top: poster + info ─── -->
       <div class="hero">
@@ -320,9 +328,17 @@ async function deleteComment(comment) {
   opacity: 0.8;
 }
 
+/* Back link on the left, staff-only Delete on the right */
+.top-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
 .back {
   display: inline-block;
-  margin-bottom: 1.25rem;
   color: var(--text, #f5f5f5);
   opacity: 0.6;
   text-decoration: none;
