@@ -52,6 +52,8 @@ func apiMux(h *handlers.Handler) *http.ServeMux {
 	mux.HandleFunc("POST /auth/refresh", h.HandleRefresh)
 	mux.HandleFunc("GET /auth/me", h.ValidateToken(h.HandleMe))
 
+	mux.HandleFunc("GET /api/directors/{id}/media", h.ListDirectorMedia)
+
 	return mux
 }
 

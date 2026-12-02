@@ -43,6 +43,35 @@ func isFKError(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "FOREIGN KEY constraint failed")
 }
 
+// parsePaging reads ?page=1&page_size=20 (page is 1-based).
+func parsePaging(w http.ResponseWriter, r *http.Request) (page, pageSize int64, ok bool) {
+	q := r.URL.Query()
+	page, pageSize = 1, 20
+
+	if v := q.Get("page"); v != "" {
+		p, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || p < 1 {
+			writeError(w, http.StatusBadRequest, "invalid page")
+			return 0, 0, false
+		}
+		page = p
+	}
+	if v := q.Get("page_size"); v != "" {
+		s, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || s < 1 {
+			writeError(w, http.StatusBadRequest, "invalid page_size")
+			return 0, 0, false
+		}
+		pageSize = min(s, 100)
+	}
+	// Keep (page-1)*pageSize from overflowing on silly inputs like page=9e18
+	if page > math.MaxInt64/pageSize {
+		writeError(w, http.StatusBadRequest, "invalid page")
+		return 0, 0, false
+	}
+	return page, pageSize, true
+}
+
 // ---------------------------------------------------------------------------
 // Comments
 // ---------------------------------------------------------------------------
@@ -296,17 +325,40 @@ func (h *Handler) GetDirector(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, director)
 }
 
-// GET /api/directors
+// GET /api/directors?page=1&page_size=20
+// Returns {"items": [...], "total": N, "page": 1, "page_size": 20}.
 func (h *Handler) ListDirectors(w http.ResponseWriter, r *http.Request) {
-	directors, err := h.Queries.ListDirectors(r.Context())
+	page, pageSize, ok := parsePaging(w, r)
+	if !ok {
+		return
+	}
+
+	total, err := h.Queries.CountDirectors(r.Context())
 	if err != nil {
+		slog.Error("count directors", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	directors, err := h.Queries.ListDirectors(r.Context(), model.ListDirectorsParams{
+		PageSize: pageSize,
+		Offset:   (page - 1) * pageSize,
+	})
+	if err != nil {
+		slog.Error("list directors", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 	if directors == nil {
 		directors = []model.Director{}
 	}
-	writeJSON(w, http.StatusOK, directors)
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"items":     directors,
+		"total":     total,
+		"page":      page,
+		"page_size": pageSize,
+	})
 }
 
 // POST /api/directors   {"name", "date_of_birth"?, "date_of_death"?, "biography"?}
@@ -412,17 +464,40 @@ func (h *Handler) GetMedia(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, media)
 }
 
-// GET /api/media
+// GET /api/media?page=1&page_size=20
+// Returns {"items": [...], "total": N, "page": 1, "page_size": 20}.
 func (h *Handler) ListMedia(w http.ResponseWriter, r *http.Request) {
-	media, err := h.Queries.ListMedia(r.Context())
+	page, pageSize, ok := parsePaging(w, r)
+	if !ok {
+		return
+	}
+
+	total, err := h.Queries.CountMedia(r.Context())
 	if err != nil {
+		slog.Error("count media", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	media, err := h.Queries.ListMedia(r.Context(), model.ListMediaParams{
+		PageSize: pageSize,
+		Offset:   (page - 1) * pageSize,
+	})
+	if err != nil {
+		slog.Error("list media", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 	if media == nil {
 		media = []model.Medium{}
 	}
-	writeJSON(w, http.StatusOK, media)
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"items":     media,
+		"total":     total,
+		"page":      page,
+		"page_size": pageSize,
+	})
 }
 
 // POST /api/media   {"title", "director_id", "released_at"?, "synopsis"?}
@@ -500,4 +575,56 @@ func (h *Handler) DeleteMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// GET /api/directors/{id}/media?page=1&page_size=12
+// Returns {"items": [...], "total": N, "page": 1, "page_size": 12},
+// newest first (unknown release dates last).
+func (h *Handler) ListDirectorMedia(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	page, pageSize, ok := parsePaging(w, r)
+	if !ok {
+		return
+	}
+
+	// 404 for a director that doesn't exist, instead of a misleading empty list
+	if _, err := h.Queries.GetDirector(r.Context(), id); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "director not found")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	total, err := h.Queries.CountMediaByDirector(r.Context(), id)
+	if err != nil {
+		slog.Error("count director media", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	media, err := h.Queries.ListMediaByDirector(r.Context(), model.ListMediaByDirectorParams{
+		DirectorID: id,
+		PageSize:   pageSize,
+		Offset:     (page - 1) * pageSize,
+	})
+	if err != nil {
+		slog.Error("list director media", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	if media == nil {
+		media = []model.Medium{}
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"items":     media,
+		"total":     total,
+		"page":      page,
+		"page_size": pageSize,
+	})
 }

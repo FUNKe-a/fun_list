@@ -8,4 +8,4 @@ dev-api:
 	cd backend && go run .
 
 dev-web:
-
+	cd frontend && pnpm run dev

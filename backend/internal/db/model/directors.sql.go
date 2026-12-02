@@ -9,6 +9,17 @@ import (
 	"context"
 )
 
+const countDirectors = `-- name: CountDirectors :one
+SELECT COUNT(*) FROM directors
+`
+
+func (q *Queries) CountDirectors(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countDirectors)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createDirector = `-- name: CreateDirector :one
 INSERT INTO directors (
 	name, date_of_birth,
@@ -75,10 +86,17 @@ func (q *Queries) GetDirector(ctx context.Context, directorID int64) (Director, 
 
 const listDirectors = `-- name: ListDirectors :many
 SELECT director_id, name, date_of_birth, date_of_death, biography FROM directors
+ORDER BY director_id DESC
+LIMIT ?2 OFFSET ?1
 `
 
-func (q *Queries) ListDirectors(ctx context.Context) ([]Director, error) {
-	rows, err := q.db.QueryContext(ctx, listDirectors)
+type ListDirectorsParams struct {
+	Offset   int64 `json:"offset"`
+	PageSize int64 `json:"page_size"`
+}
+
+func (q *Queries) ListDirectors(ctx context.Context, arg ListDirectorsParams) ([]Director, error) {
+	rows, err := q.db.QueryContext(ctx, listDirectors, arg.Offset, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}

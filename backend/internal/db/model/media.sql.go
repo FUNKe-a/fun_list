@@ -9,6 +9,28 @@ import (
 	"context"
 )
 
+const countMedia = `-- name: CountMedia :one
+SELECT COUNT(*) FROM media
+`
+
+func (q *Queries) CountMedia(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countMedia)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countMediaByDirector = `-- name: CountMediaByDirector :one
+SELECT COUNT(*) FROM media WHERE director_id = ?1
+`
+
+func (q *Queries) CountMediaByDirector(ctx context.Context, directorID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countMediaByDirector, directorID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createMedia = `-- name: CreateMedia :one
 INSERT INTO media (
 	title, director_id,
@@ -75,10 +97,59 @@ func (q *Queries) GetMedia(ctx context.Context, mediaID int64) (Medium, error) {
 
 const listMedia = `-- name: ListMedia :many
 SELECT media_id, title, director_id, released_at, synopsis FROM media
+ORDER BY media_id DESC
+LIMIT ?2 OFFSET ?1
 `
 
-func (q *Queries) ListMedia(ctx context.Context) ([]Medium, error) {
-	rows, err := q.db.QueryContext(ctx, listMedia)
+type ListMediaParams struct {
+	Offset   int64 `json:"offset"`
+	PageSize int64 `json:"page_size"`
+}
+
+func (q *Queries) ListMedia(ctx context.Context, arg ListMediaParams) ([]Medium, error) {
+	rows, err := q.db.QueryContext(ctx, listMedia, arg.Offset, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Medium
+	for rows.Next() {
+		var i Medium
+		if err := rows.Scan(
+			&i.MediaID,
+			&i.Title,
+			&i.DirectorID,
+			&i.ReleasedAt,
+			&i.Synopsis,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMediaByDirector = `-- name: ListMediaByDirector :many
+SELECT media_id, title, director_id, released_at, synopsis FROM media
+WHERE director_id = ?1
+ORDER BY released_at IS NULL, released_at DESC, media_id DESC
+LIMIT ?3 OFFSET ?2
+`
+
+type ListMediaByDirectorParams struct {
+	DirectorID int64 `json:"director_id"`
+	Offset     int64 `json:"offset"`
+	PageSize   int64 `json:"page_size"`
+}
+
+func (q *Queries) ListMediaByDirector(ctx context.Context, arg ListMediaByDirectorParams) ([]Medium, error) {
+	rows, err := q.db.QueryContext(ctx, listMediaByDirector, arg.DirectorID, arg.Offset, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}

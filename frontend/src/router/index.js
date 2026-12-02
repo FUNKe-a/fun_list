@@ -3,7 +3,9 @@ import { checked, isLoggedIn, fetchUser } from '../composables/auth'
 
 import HomeView from '../views/Home.vue'
 import MediaView from '../views/Media.vue'
+import MediaDetailView from '../views/MediaDetail.vue'
 import DirectorsView from '../views/Directors.vue'
+import DirectorDetailView from '../views/DirectorDetail.vue'
 import LoginView from '../views/Login.vue'
 import RegisterView from '../views/Register.vue'
 
@@ -11,8 +13,10 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', name: 'home', component: HomeView },
-    { path: '/media', name: 'media', component: MediaView, meta: { requiresAuth: true } },
+    { path: '/media', name: 'media', component: MediaView },
+    { path: '/media/:id', component: MediaDetailView },
     { path: '/directors', name: 'directors', component: DirectorsView },
+    { path: '/directors/:id', component: DirectorDetailView },
     { path: '/login', name: 'login', component: LoginView },
     { path: '/register', name: 'register', component: RegisterView },
   ],
