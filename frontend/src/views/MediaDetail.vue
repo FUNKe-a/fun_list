@@ -37,6 +37,10 @@ const initial = computed(() => media.value?.title?.trim()[0]?.toUpperCase() ?? '
 const hasPrev = computed(() => pageIndex.value > 0)
 const isStaff = computed(() => ['moderator', 'admin'].includes(user.value?.role))
 
+function canEdit(comment) {
+  return isLoggedIn.value && comment.user_id === user.value.id
+}
+
 function canDelete(comment) {
   return isLoggedIn.value && (isStaff.value || comment.username === user.value.username)
 }
@@ -187,6 +191,46 @@ async function postComment() {
   }
 }
 
+// ─── Editing your own review (one at a time, in place) ─────────
+
+const editingId = ref(null)
+const editContent = ref('')
+const editRating = ref(8)
+const editSaving = ref(false)
+const editError = ref('')
+
+function startEdit(comment) {
+  editingId.value = comment.comment_id
+  editContent.value = comment.content
+  editRating.value = comment.rating
+  editError.value = ''
+}
+
+function cancelEdit() {
+  editingId.value = null
+}
+
+async function saveEdit(comment) {
+  editSaving.value = true
+  editError.value = ''
+  try {
+    const res = await apiFetch(`/api/media/${comment.media_id}/comments/${comment.comment_id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: editContent.value, rating: editRating.value }),
+    })
+    if (!res.ok) throw new Error(await errorMessage(res, 'Failed to save review.'))
+    const updated = await res.json()
+    comment.content = updated.content
+    comment.rating = updated.rating
+    editingId.value = null
+  } catch (e) {
+    editError.value = e.message
+  } finally {
+    editSaving.value = false
+  }
+}
+
 async function deleteComment(comment) {
   if (!confirm('Delete this review?')) return
   const res = await apiFetch(
@@ -215,11 +259,14 @@ async function deleteComment(comment) {
     <template v-else-if="media">
       <div class="top-bar">
         <RouterLink to="/media" class="back">← All media</RouterLink>
-        <StaffDeleteButton
-          :url="`/api/media/${media.media_id}`"
-          :confirm-text="`Delete “${media.title}”? All of its reviews will be deleted too. This can't be undone.`"
-          redirect="/media"
-        />
+        <div class="staff-actions">
+          <RouterLink v-if="isStaff" :to="`/media/${media.media_id}/edit`" class="staff-link">Edit</RouterLink>
+          <StaffDeleteButton
+            :url="`/api/media/${media.media_id}`"
+            :confirm-text="`Delete “${media.title}”? All of its reviews will be deleted too. This can't be undone.`"
+            redirect="/media"
+          />
+        </div>
       </div>
 
       <!-- ─── Top: poster + info ─── -->
@@ -284,9 +331,42 @@ async function deleteComment(comment) {
               <strong>{{ c.username }}</strong>
               <span class="score">★ {{ c.rating }}/10</span>
               <span class="date">{{ formatDate(c.created_at) }}</span>
-              <button v-if="canDelete(c)" class="link-button" @click="deleteComment(c)">Delete</button>
+              <span class="review-actions">
+                <button
+                  v-if="canEdit(c) && editingId !== c.comment_id"
+                  class="link-button"
+                  @click="startEdit(c)"
+                >
+                  Edit
+                </button>
+                <button v-if="canDelete(c)" class="link-button danger" @click="deleteComment(c)">Delete</button>
+              </span>
             </div>
-            <p class="review-body">{{ c.content }}</p>
+
+            <form
+              v-if="editingId === c.comment_id"
+              class="review-form edit"
+              @submit.prevent="saveEdit(c)"
+            >
+              <textarea v-model="editContent" rows="3" maxlength="2000" required aria-label="Your review" />
+              <div class="form-row">
+                <label class="rating-select">
+                  Rating
+                  <select v-model.number="editRating">
+                    <option v-for="n in 10" :key="n" :value="n">{{ n }}</option>
+                  </select>
+                  / 10
+                </label>
+                <span class="edit-buttons">
+                  <button type="button" class="link-button" @click="cancelEdit">Cancel</button>
+                  <button class="submit" :disabled="editSaving">
+                    {{ editSaving ? 'Saving…' : 'Save' }}
+                  </button>
+                </span>
+              </div>
+              <p v-if="editError" class="error">{{ editError }}</p>
+            </form>
+            <p v-else class="review-body">{{ c.content }}</p>
           </li>
         </ul>
 
@@ -509,8 +589,23 @@ select {
   opacity: 0.5;
 }
 
-.link-button {
+.review-actions {
+  display: flex;
+  gap: 0.9rem;
   margin-left: auto;
+}
+
+.review-form.edit {
+  margin: 0.6rem 0 0;
+}
+
+.edit-buttons {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.link-button {
   padding: 0;
   border: none;
   background: none;
@@ -523,6 +618,9 @@ select {
 
 .link-button:hover {
   opacity: 1;
+}
+
+.link-button.danger:hover {
   color: #ff8a8a;
 }
 

@@ -95,7 +95,8 @@ function deleteBlocked(u) {
     </header>
 
     <p class="hint">
-      Moderators can delete any review. Admins can also change roles and delete users here.
+      Moderators can add, edit and delete media and directors, and delete any review.
+      Admins can also change roles and delete users here.
       A new role takes effect within about 10 minutes.
     </p>
 

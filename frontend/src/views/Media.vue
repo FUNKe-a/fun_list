@@ -1,4 +1,5 @@
 <script setup>
+import { isStaff } from '../composables/auth'
 import { usePagedList } from '../composables/usePagedList'
 import MediaCard from '../components/MediaCard.vue'
 
@@ -11,6 +12,7 @@ const { items, total, page, totalPages, loading, error, goTo, reload } =
     <header class="page-header">
       <h1>Media</h1>
       <span v-if="total" class="count">{{ total }} titles</span>
+      <RouterLink v-if="isStaff" to="/media/new" class="staff-link primary add">+ Add media</RouterLink>
     </header>
 
     <div v-if="error" class="message">
@@ -53,6 +55,11 @@ const { items, total, page, totalPages, loading, error, goTo, reload } =
 
 .page-header h1 {
   margin: 0;
+}
+
+.add {
+  margin-left: auto;
+  align-self: center;
 }
 
 .count {

@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
-import { apiFetch } from '../composables/auth'
+import { apiFetch, isStaff } from '../composables/auth'
 import { usePagedList } from '../composables/usePagedList'
 import { toYear, initials } from '../utils/format'
 import MediaCard from '../components/MediaCard.vue'
@@ -84,11 +84,14 @@ async function changePage(p) {
     <template v-else-if="director">
       <div class="top-bar">
         <RouterLink to="/directors" class="back">← All directors</RouterLink>
-        <StaffDeleteButton
-          :url="`/api/directors/${director.director_id}`"
-          :confirm-text="`Delete ${director.name}? This can't be undone.`"
-          redirect="/directors"
-        />
+        <div class="staff-actions">
+          <RouterLink v-if="isStaff" :to="`/directors/${director.director_id}/edit`" class="staff-link">Edit</RouterLink>
+          <StaffDeleteButton
+            :url="`/api/directors/${director.director_id}`"
+            :confirm-text="`Delete ${director.name}? This can't be undone.`"
+            redirect="/directors"
+          />
+        </div>
       </div>
 
       <!-- ─── Top: avatar + info ─── -->
@@ -107,6 +110,13 @@ async function changePage(p) {
         <h2>
           Filmography
           <span v-if="total" class="count">{{ total }}</span>
+          <RouterLink
+            v-if="isStaff"
+            :to="{ path: '/media/new', query: { director_id: director.director_id } }"
+            class="staff-link add-media"
+          >
+            + Add media
+          </RouterLink>
         </h2>
 
         <div v-if="mediaError" class="hint">
@@ -222,6 +232,11 @@ h1 {
   gap: 0.6rem;
   margin: 0 0 1rem;
   font-size: 1.3rem;
+}
+
+.add-media {
+  margin-left: auto;
+  font-weight: 500;
 }
 
 .count {

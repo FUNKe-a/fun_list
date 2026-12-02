@@ -1,4 +1,5 @@
 <script setup>
+import { isStaff } from '../composables/auth'
 import { usePagedList } from '../composables/usePagedList'
 import DirectorCard from '../components/DirectorCard.vue'
 
@@ -11,6 +12,7 @@ const { items, total, page, totalPages, loading, error, goTo, reload } =
     <header class="page-header">
       <h1>Directors</h1>
       <span v-if="total" class="count">{{ total }} directors</span>
+      <RouterLink v-if="isStaff" to="/directors/new" class="staff-link primary add">+ Add director</RouterLink>
     </header>
 
     <div v-if="error" class="message">
@@ -53,6 +55,11 @@ const { items, total, page, totalPages, loading, error, goTo, reload } =
 
 .page-header h1 {
   margin: 0;
+}
+
+.add {
+  margin-left: auto;
+  align-self: center;
 }
 
 .count {

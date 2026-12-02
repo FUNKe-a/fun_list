@@ -42,3 +42,17 @@ export function initials(name) {
     .map((word) => word[0]?.toUpperCase() ?? '')
     .join('') || '?'
 }
+
+// Unix seconds → "YYYY-MM-DD" for <input type="date"> ('' if unknown)
+export function toDateInput(seconds) {
+  if (seconds == null || seconds === '') return ''
+  const d = new Date(seconds * 1000)
+  return isNaN(d) ? '' : d.toISOString().slice(0, 10)
+}
+
+// "YYYY-MM-DD" from <input type="date"> → unix seconds at UTC midnight (null if empty)
+export function fromDateInput(value) {
+  if (!value) return null
+  const ms = Date.parse(value + 'T00:00:00Z')
+  return isNaN(ms) ? null : Math.floor(ms / 1000)
+}
