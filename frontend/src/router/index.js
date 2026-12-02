@@ -9,6 +9,7 @@ import DirectorDetailView from '../views/DirectorDetail.vue'
 import LoginView from '../views/Login.vue'
 import RegisterView from '../views/Register.vue'
 import UsersView from '../views/Users.vue'
+import ProfileView from '../views/Profile.vue'
 import MediaFormView from '../views/MediaForm.vue'
 import DirectorFormView from '../views/DirectorForm.vue'
 
@@ -26,6 +27,7 @@ const router = createRouter({
     { path: '/directors/:id/edit', component: DirectorFormView, meta: { roles: ['moderator', 'admin'] } },
     { path: '/login', name: 'login', component: LoginView },
     { path: '/register', name: 'register', component: RegisterView },
+    { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
     { path: '/users', name: 'users', component: UsersView, meta: { roles: ['admin'] } },
   ],
 })

@@ -53,6 +53,11 @@ func apiMux(h *handlers.Handler) *http.ServeMux {
 	mux.HandleFunc("PUT /users/{id}/role", admin(h.PutUserRole))
 	mux.HandleFunc("DELETE /users/{id}", admin(h.DeleteUser))
 
+	// the logged-in user's own profile
+	mux.HandleFunc("GET /me", h.ValidateToken(h.GetMe))
+	mux.HandleFunc("GET /me/comments", h.ValidateToken(h.ListMyComments))
+	mux.HandleFunc("PUT /me/password", h.ValidateToken(h.PutMyPassword))
+
 	// auth
 	mux.HandleFunc("POST /auth/login", h.HandleLogin)
 	mux.HandleFunc("POST /auth/register", h.HandleRegister)

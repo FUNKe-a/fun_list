@@ -9,6 +9,17 @@ import (
 	"context"
 )
 
+const countUserComments = `-- name: CountUserComments :one
+SELECT COUNT(*) FROM comments WHERE user_id = ?1
+`
+
+func (q *Queries) CountUserComments(ctx context.Context, userID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUserComments, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createComment = `-- name: CreateComment :one
 INSERT INTO comments (
 	user_id, media_id,
@@ -181,6 +192,64 @@ func (q *Queries) ListMediaComments(ctx context.Context, arg ListMediaCommentsPa
 			&i.Rating,
 			&i.CreatedAt,
 			&i.Username,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserComments = `-- name: ListUserComments :many
+SELECT
+	c.comment_id, c.media_id, c.content, c.rating, c.created_at,
+	m.title AS media_title
+FROM comments c
+JOIN media m ON m.media_id = c.media_id
+WHERE c.user_id = ?1
+ORDER BY c.comment_id DESC
+LIMIT ?3 OFFSET ?2
+`
+
+type ListUserCommentsParams struct {
+	UserID   int64 `json:"user_id"`
+	Offset   int64 `json:"offset"`
+	PageSize int64 `json:"page_size"`
+}
+
+type ListUserCommentsRow struct {
+	CommentID  int64  `json:"comment_id"`
+	MediaID    int64  `json:"media_id"`
+	Content    string `json:"content"`
+	Rating     int64  `json:"rating"`
+	CreatedAt  int64  `json:"created_at"`
+	MediaTitle string `json:"media_title"`
+}
+
+// A user's own reviews for their profile page, newest first, with the
+// title of the media each one is about.
+func (q *Queries) ListUserComments(ctx context.Context, arg ListUserCommentsParams) ([]ListUserCommentsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUserComments, arg.UserID, arg.Offset, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUserCommentsRow
+	for rows.Next() {
+		var i ListUserCommentsRow
+		if err := rows.Scan(
+			&i.CommentID,
+			&i.MediaID,
+			&i.Content,
+			&i.Rating,
+			&i.CreatedAt,
+			&i.MediaTitle,
 		); err != nil {
 			return nil, err
 		}

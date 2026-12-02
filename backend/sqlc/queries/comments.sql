@@ -22,6 +22,21 @@ WHERE c.media_id = sqlc.arg('media_id')
 ORDER BY c.comment_id DESC
 LIMIT sqlc.arg('page_size');
 
+-- A user's own reviews for their profile page, newest first, with the
+-- title of the media each one is about.
+-- name: ListUserComments :many
+SELECT
+	c.comment_id, c.media_id, c.content, c.rating, c.created_at,
+	m.title AS media_title
+FROM comments c
+JOIN media m ON m.media_id = c.media_id
+WHERE c.user_id = sqlc.arg('user_id')
+ORDER BY c.comment_id DESC
+LIMIT sqlc.arg('page_size') OFFSET sqlc.arg('offset');
+
+-- name: CountUserComments :one
+SELECT COUNT(*) FROM comments WHERE user_id = sqlc.arg('user_id');
+
 -- name: CreateComment :one
 INSERT INTO comments (
 	user_id, media_id,

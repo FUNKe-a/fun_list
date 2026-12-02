@@ -45,19 +45,24 @@ role = ?
 WHERE user_id = ?
 RETURNING *;
 
--- Admin panel. Never selects password_hash.
--- q filters by username or email ('' matches everyone).
+-- Users page. Never selects password_hash.
 -- name: ListUsersPage :many
 SELECT user_id, username, email, role FROM app_users
-WHERE username LIKE '%' || CAST(sqlc.arg('q') AS TEXT) || '%'
-   OR email LIKE '%' || CAST(sqlc.arg('q') AS TEXT) || '%'
 ORDER BY user_id
 LIMIT sqlc.arg('page_size') OFFSET sqlc.arg('offset');
 
 -- name: CountUsers :one
-SELECT COUNT(*) FROM app_users
-WHERE username LIKE '%' || CAST(sqlc.arg('q') AS TEXT) || '%'
-   OR email LIKE '%' || CAST(sqlc.arg('q') AS TEXT) || '%';
+SELECT COUNT(*) FROM app_users;
+
+-- Profile page. Never selects password_hash.
+-- name: GetProfile :one
+SELECT user_id, username, email, role FROM app_users
+WHERE user_id = ? LIMIT 1;
+
+-- name: UpdatePassword :exec
+UPDATE app_users
+SET password_hash = sqlc.arg('password_hash')
+WHERE user_id = sqlc.arg('user_id');
 
 -- name: UpdateUserRole :one
 UPDATE app_users

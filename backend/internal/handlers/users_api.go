@@ -15,17 +15,14 @@ import (
 // app_users table.
 var roles = []string{"user", "moderator", "admin"}
 
-// GET /api/users?page=1&page_size=20&q=   (admin only)
+// GET /api/users?page=1&page_size=20   (admin only)
 // Returns {"items": [...], "total": N, "page": 1, "page_size": 20}.
-// q filters by username or email.
 func (h *Handler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	page, pageSize, ok := parsePaging(w, r)
 	if !ok {
 		return
 	}
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
-
-	total, err := h.Queries.CountUsers(r.Context(), q)
+	total, err := h.Queries.CountUsers(r.Context())
 	if err != nil {
 		slog.Error("count users", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -33,7 +30,6 @@ func (h *Handler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	}
 
 	users, err := h.Queries.ListUsersPage(r.Context(), model.ListUsersPageParams{
-		Q:        q,
 		PageSize: pageSize,
 		Offset:   (page - 1) * pageSize,
 	})

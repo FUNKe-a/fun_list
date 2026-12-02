@@ -71,7 +71,7 @@ async function handleLogout() {
         </button>
 
         <div v-if="menuOpen" class="dropdown" role="menu">
-          <RouterLink to="/users" class="dropdown-item" role="menuitem">Profile</RouterLink>
+          <RouterLink to="/profile" class="dropdown-item" role="menuitem">Profile</RouterLink>
           <button class="dropdown-item" role="menuitem" @click="handleLogout">Log out</button>
         </div>
       </div>

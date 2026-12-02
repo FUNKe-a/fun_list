@@ -1,28 +1,12 @@
 <script setup>
-import { ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { ref } from 'vue'
 import { apiFetch, user } from '../composables/auth'
 import { usePagedList } from '../composables/usePagedList'
 
-const route = useRoute()
-const router = useRouter()
-
 const ROLES = ['user', 'moderator', 'admin']
 
-// The search lives in the URL (?q=…) like the page number, so refresh/back work
-const { items, total, page, totalPages, loading, error, goTo, reload } = usePagedList(
-  () => (route.query.q ? `/api/users?q=${encodeURIComponent(route.query.q)}` : '/api/users'),
-  20,
-)
-
-const search = ref(route.query.q ?? '')
-watch(() => route.query.q, (q) => { search.value = q ?? '' })
-
-function submitSearch() {
-  const q = search.value.trim()
-  // New search → back to page 1
-  router.push({ query: q ? { q } : {} })
-}
+const { items, total, page, totalPages, loading, error, goTo, reload } =
+  usePagedList('/api/users', 20)
 
 // Per-row state, keyed by user_id
 const saving = ref({})
@@ -94,16 +78,6 @@ function deleteBlocked(u) {
       <span v-if="total" class="count">{{ total }} users</span>
     </header>
 
-    <form class="search" role="search" @submit.prevent="submitSearch">
-      <input
-        v-model="search"
-        type="search"
-        placeholder="Search by username or email"
-        aria-label="Search users"
-      />
-      <button class="button" type="submit">Search</button>
-    </form>
-
     <div v-if="error" class="message">
       <p>{{ error }}</p>
       <button class="button" @click="reload">Try again</button>
@@ -111,7 +85,7 @@ function deleteBlocked(u) {
 
     <p v-else-if="loading && !items.length" class="message">Loading…</p>
 
-    <p v-else-if="!items.length" class="message">No users found.</p>
+    <p v-else-if="!items.length" class="message">No users yet.</p>
 
     <template v-else>
       <div class="table-wrap" :class="{ dimmed: loading }">
@@ -163,9 +137,9 @@ function deleteBlocked(u) {
       </div>
 
       <nav v-if="totalPages > 1" class="pager" aria-label="Pagination">
-        <button class="button" :disabled="page <= 1" @click="goTo(page - 1)">← Prev</button>
-        <span>Page {{ page }} of {{ totalPages }}</span>
-        <button class="button" :disabled="page >= totalPages" @click="goTo(page + 1)">Next →</button>
+        <button class="button arrow" :disabled="page <= 1" aria-label="Previous page" @click="goTo(page - 1)">←</button>
+        <span>{{ page }} / {{ totalPages }}</span>
+        <button class="button arrow" :disabled="page >= totalPages" aria-label="Next page" @click="goTo(page + 1)">→</button>
       </nav>
     </template>
   </section>
@@ -193,23 +167,6 @@ function deleteBlocked(u) {
   opacity: 0.6;
 }
 
-.search {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1.25rem;
-}
-
-.search input {
-  flex: 1;
-  min-width: 0;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: var(--radius, 8px);
-  background: var(--surface, #1f1f1f);
-  color: var(--text, #f5f5f5);
-  font: inherit;
-}
-
 .button {
   padding: 0.5rem 0.9rem;
   border: 1px solid rgba(255, 255, 255, 0.15);
@@ -222,6 +179,12 @@ function deleteBlocked(u) {
 
 .button:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.06);
+}
+
+.arrow {
+  min-width: 2.75rem;
+  font-size: 1.1rem;
+  line-height: 1.2;
 }
 
 .button:disabled {

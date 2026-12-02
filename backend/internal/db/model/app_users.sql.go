@@ -11,12 +11,10 @@ import (
 
 const countUsers = `-- name: CountUsers :one
 SELECT COUNT(*) FROM app_users
-WHERE username LIKE '%' || CAST(?1 AS TEXT) || '%'
-   OR email LIKE '%' || CAST(?1 AS TEXT) || '%'
 `
 
-func (q *Queries) CountUsers(ctx context.Context, q_ string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countUsers, q_)
+func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUsers)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -84,6 +82,31 @@ WHERE user_id = ?
 func (q *Queries) DeleteUserRefreshTokens(ctx context.Context, userID int64) error {
 	_, err := q.db.ExecContext(ctx, deleteUserRefreshTokens, userID)
 	return err
+}
+
+const getProfile = `-- name: GetProfile :one
+SELECT user_id, username, email, role FROM app_users
+WHERE user_id = ? LIMIT 1
+`
+
+type GetProfileRow struct {
+	UserID   int64   `json:"user_id"`
+	Username string  `json:"username"`
+	Email    *string `json:"email"`
+	Role     string  `json:"role"`
+}
+
+// Profile page. Never selects password_hash.
+func (q *Queries) GetProfile(ctx context.Context, userID int64) (GetProfileRow, error) {
+	row := q.db.QueryRowContext(ctx, getProfile, userID)
+	var i GetProfileRow
+	err := row.Scan(
+		&i.UserID,
+		&i.Username,
+		&i.Email,
+		&i.Role,
+	)
+	return i, err
 }
 
 const getUserByUserID = `-- name: GetUserByUserID :one
@@ -175,16 +198,13 @@ func (q *Queries) ListUsers(ctx context.Context) ([]AppUser, error) {
 
 const listUsersPage = `-- name: ListUsersPage :many
 SELECT user_id, username, email, role FROM app_users
-WHERE username LIKE '%' || CAST(?1 AS TEXT) || '%'
-   OR email LIKE '%' || CAST(?1 AS TEXT) || '%'
 ORDER BY user_id
-LIMIT ?3 OFFSET ?2
+LIMIT ?2 OFFSET ?1
 `
 
 type ListUsersPageParams struct {
-	Q        string `json:"q"`
-	Offset   int64  `json:"offset"`
-	PageSize int64  `json:"page_size"`
+	Offset   int64 `json:"offset"`
+	PageSize int64 `json:"page_size"`
 }
 
 type ListUsersPageRow struct {
@@ -194,10 +214,9 @@ type ListUsersPageRow struct {
 	Role     string  `json:"role"`
 }
 
-// Admin panel. Never selects password_hash.
-// q filters by username or email (” matches everyone).
+// Users page. Never selects password_hash.
 func (q *Queries) ListUsersPage(ctx context.Context, arg ListUsersPageParams) ([]ListUsersPageRow, error) {
-	rows, err := q.db.QueryContext(ctx, listUsersPage, arg.Q, arg.Offset, arg.PageSize)
+	rows, err := q.db.QueryContext(ctx, listUsersPage, arg.Offset, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}
@@ -222,6 +241,22 @@ func (q *Queries) ListUsersPage(ctx context.Context, arg ListUsersPageParams) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const updatePassword = `-- name: UpdatePassword :exec
+UPDATE app_users
+SET password_hash = ?1
+WHERE user_id = ?2
+`
+
+type UpdatePasswordParams struct {
+	PasswordHash string `json:"password_hash"`
+	UserID       int64  `json:"user_id"`
+}
+
+func (q *Queries) UpdatePassword(ctx context.Context, arg UpdatePasswordParams) error {
+	_, err := q.db.ExecContext(ctx, updatePassword, arg.PasswordHash, arg.UserID)
+	return err
 }
 
 const updateUser = `-- name: UpdateUser :one
