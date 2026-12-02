@@ -10,7 +10,7 @@ const password = ref('')
   <h2>Login</h2>
   <form @submit.prevent="login(username, password)">
     <input v-model="username" placeholder="username">
-    <input v-model="password" placeholder="username">
+    <input v-model="password" placeholder="password">
     <button>Login</button>
   </form>
 </template>
