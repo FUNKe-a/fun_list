@@ -115,7 +115,7 @@ async function loadComments() {
     // (The backend's own next_before only means "this page was full", which
     // gives an empty last page when the count is an exact multiple of 5.)
     const res = await apiFetch(
-      `/api/comments?media_id=${mediaId}&before=${before}&page_size=${COMMENTS_PER_PAGE + 1}`,
+      `/api/media/${mediaId}/comments?before=${before}&page_size=${COMMENTS_PER_PAGE + 1}`,
     )
     if (!res.ok) throw new Error(await errorMessage(res, 'Failed to load reviews.'))
     const data = await res.json()
@@ -165,11 +165,10 @@ async function postComment() {
   postError.value = ''
   posting.value = true
   try {
-    const res = await apiFetch('/api/comments', {
+    const res = await apiFetch(`/api/media/${media.value.media_id}/comments`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        media_id: media.value.media_id,
         content: newContent.value,
         rating: newRating.value,
       }),
@@ -189,7 +188,10 @@ async function postComment() {
 
 async function deleteComment(comment) {
   if (!confirm('Delete this review?')) return
-  const res = await apiFetch(`/api/comments/${comment.comment_id}`, { method: 'DELETE' })
+  const res = await apiFetch(
+    `/api/media/${comment.media_id}/comments/${comment.comment_id}`,
+    { method: 'DELETE' },
+  )
   if (!res.ok) {
     commentsError.value = await errorMessage(res, 'Failed to delete review.')
     return
