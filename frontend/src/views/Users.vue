@@ -88,17 +88,11 @@ function deleteBlocked(u) {
 </script>
 
 <template>
-  <section class="admin-page">
+  <section class="users-page">
     <header class="page-header">
-      <h1>Admin</h1>
+      <h1>Users</h1>
       <span v-if="total" class="count">{{ total }} users</span>
     </header>
-
-    <p class="hint">
-      Moderators can add, edit and delete media and directors, and delete any review.
-      Admins can also change roles and delete users here.
-      A new role takes effect within about 10 minutes.
-    </p>
 
     <form class="search" role="search" @submit.prevent="submitSearch">
       <input
@@ -178,7 +172,7 @@ function deleteBlocked(u) {
 </template>
 
 <style scoped>
-.admin-page {
+.users-page {
   max-width: 1000px;
   margin: 0 auto;
   padding: 1.5rem;
@@ -188,21 +182,15 @@ function deleteBlocked(u) {
   display: flex;
   align-items: baseline;
   gap: 0.75rem;
-  margin-bottom: 0.5rem;
+  margin-bottom: 1.25rem;
 }
 
 .page-header h1 {
   margin: 0;
 }
 
-.count,
-.hint {
+.count {
   opacity: 0.6;
-}
-
-.hint {
-  margin: 0 0 1.25rem;
-  font-size: 0.9rem;
 }
 
 .search {
@@ -365,7 +353,7 @@ select:disabled {
 }
 
 @media (max-width: 500px) {
-  .admin-page {
+  .users-page {
     padding: 1rem;
   }
 
