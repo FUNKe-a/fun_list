@@ -32,6 +32,10 @@ INSERT INTO comments (
 )
 RETURNING *;
 
+-- name: DeleteMediaComments :exec
+DELETE FROM comments
+WHERE media_id = ?;
+
 -- name: DeleteComment :exec
 DELETE FROM comments
 WHERE comment_id = ?;

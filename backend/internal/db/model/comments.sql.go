@@ -56,6 +56,16 @@ func (q *Queries) DeleteComment(ctx context.Context, commentID int64) error {
 	return err
 }
 
+const deleteMediaComments = `-- name: DeleteMediaComments :exec
+DELETE FROM comments
+WHERE media_id = ?
+`
+
+func (q *Queries) DeleteMediaComments(ctx context.Context, mediaID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteMediaComments, mediaID)
+	return err
+}
+
 const getComment = `-- name: GetComment :one
 SELECT
 	c.comment_id, c.user_id, c.media_id, c.content, c.rating, c.created_at,

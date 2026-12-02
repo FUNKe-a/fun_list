@@ -588,16 +588,40 @@ func (h *Handler) PutMedia(w http.ResponseWriter, r *http.Request) {
 }
 
 // DELETE /api/media/{id}
+// Also deletes all of its comments, in one transaction.
 func (h *Handler) DeleteMedia(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	if err := h.Queries.DeleteMedia(r.Context(), id); err != nil {
-		if isFKError(err) {
-			writeError(w, http.StatusConflict, "media still has comments")
-			return
-		}
+
+	tx, err := h.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		slog.Error("begin tx", "error", err)
+		writeError(w, http.StatusInternalServerError, "failed to delete media")
+		return
+	}
+	defer tx.Rollback() // no-op after Commit
+	q := h.Queries.WithTx(tx)
+
+	if err := q.DeleteMediaComments(r.Context(), id); err != nil {
+		slog.Error("delete media comments", "error", err)
+		writeError(w, http.StatusInternalServerError, "failed to delete media")
+		return
+	}
+	n, err := q.DeleteMedia(r.Context(), id)
+	if err != nil {
+		slog.Error("delete media", "error", err)
+		writeError(w, http.StatusInternalServerError, "failed to delete media")
+		return
+	}
+	if n == 0 {
+		writeError(w, http.StatusNotFound, "media not found")
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
+		slog.Error("commit delete media", "error", err)
 		writeError(w, http.StatusInternalServerError, "failed to delete media")
 		return
 	}

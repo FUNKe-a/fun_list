@@ -67,14 +67,18 @@ func (q *Queries) CreateMedia(ctx context.Context, arg CreateMediaParams) (Mediu
 	return i, err
 }
 
-const deleteMedia = `-- name: DeleteMedia :exec
+const deleteMedia = `-- name: DeleteMedia :execrows
 DELETE FROM media
 WHERE media_id = ?
 `
 
-func (q *Queries) DeleteMedia(ctx context.Context, mediaID int64) error {
-	_, err := q.db.ExecContext(ctx, deleteMedia, mediaID)
-	return err
+// Delete the media's comments first (foreign key).
+func (q *Queries) DeleteMedia(ctx context.Context, mediaID int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteMedia, mediaID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const getMedia = `-- name: GetMedia :one
