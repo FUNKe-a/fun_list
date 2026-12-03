@@ -7,12 +7,16 @@ import (
 	"github.com/FUNKe-a/fun_list/internal/db/model"
 	"github.com/FUNKe-a/fun_list/internal/handlers"
 	"github.com/FUNKe-a/fun_list/internal/routes"
+	"log/slog"
 	_ "modernc.org/sqlite"
 	"net/http"
+	"os"
 	"time"
 )
 
 func main() {
+	configs.LoadEnvFile(".env")
+
 	db_conn := db.Init("data/data.db")
 	defer db_conn.Close()
 
@@ -26,5 +30,10 @@ func main() {
 
 	mux := routes.CreateMux(&handler)
 
-	http.ListenAndServe(configs.Port, mux)
+	addr := configs.Addr()
+	slog.Info("listening", "addr", "http://localhost"+addr)
+	if err := http.ListenAndServe(addr, mux); err != nil {
+		slog.Error("server stopped", "error", err)
+		os.Exit(1)
+	}
 }

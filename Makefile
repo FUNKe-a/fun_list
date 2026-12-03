@@ -1,4 +1,5 @@
 include .env
+export   # pass the .env values (e.g. PORT) to the commands below
 
 gen-keys:
 	mkdir -p backend/keys
