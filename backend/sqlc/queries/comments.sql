@@ -61,12 +61,3 @@ SET content = ?,
     rating = ?
 WHERE comment_id = ?
 RETURNING *;
-
--- The logged-in user's review of one media, if they've written one.
--- name: GetUserMediaComment :one
-SELECT
-	c.comment_id, c.user_id, c.media_id, c.content, c.rating, c.created_at,
-	u.username
-FROM comments c
-JOIN app_users u ON u.user_id = c.user_id
-WHERE c.media_id = sqlc.arg('media_id') AND c.user_id = sqlc.arg('user_id');

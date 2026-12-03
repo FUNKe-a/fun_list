@@ -111,46 +111,6 @@ func (q *Queries) GetComment(ctx context.Context, commentID int64) (GetCommentRo
 	return i, err
 }
 
-const getUserMediaComment = `-- name: GetUserMediaComment :one
-SELECT
-	c.comment_id, c.user_id, c.media_id, c.content, c.rating, c.created_at,
-	u.username
-FROM comments c
-JOIN app_users u ON u.user_id = c.user_id
-WHERE c.media_id = ?1 AND c.user_id = ?2
-`
-
-type GetUserMediaCommentParams struct {
-	MediaID int64 `json:"media_id"`
-	UserID  int64 `json:"user_id"`
-}
-
-type GetUserMediaCommentRow struct {
-	CommentID int64  `json:"comment_id"`
-	UserID    int64  `json:"user_id"`
-	MediaID   int64  `json:"media_id"`
-	Content   string `json:"content"`
-	Rating    int64  `json:"rating"`
-	CreatedAt int64  `json:"created_at"`
-	Username  string `json:"username"`
-}
-
-// The logged-in user's review of one media, if they've written one.
-func (q *Queries) GetUserMediaComment(ctx context.Context, arg GetUserMediaCommentParams) (GetUserMediaCommentRow, error) {
-	row := q.db.QueryRowContext(ctx, getUserMediaComment, arg.MediaID, arg.UserID)
-	var i GetUserMediaCommentRow
-	err := row.Scan(
-		&i.CommentID,
-		&i.UserID,
-		&i.MediaID,
-		&i.Content,
-		&i.Rating,
-		&i.CreatedAt,
-		&i.Username,
-	)
-	return i, err
-}
-
 const listComments = `-- name: ListComments :many
 SELECT comment_id, user_id, media_id, content, rating, created_at FROM comments
 `

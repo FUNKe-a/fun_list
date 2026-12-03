@@ -157,30 +157,6 @@ func (h *Handler) GetComment(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, comm)
 }
 
-// GET /api/media/{mediaID}/comments/mine   (ValidateToken)
-// The logged-in user's review of this media: 200 with the review, or
-// 204 No Content if they haven't reviewed it (each user gets one per media).
-func (h *Handler) GetMyComment(w http.ResponseWriter, r *http.Request) {
-	mediaID, ok := pathInt(w, r, "mediaID")
-	if !ok {
-		return
-	}
-	comm, err := h.Queries.GetUserMediaComment(r.Context(), model.GetUserMediaCommentParams{
-		MediaID: mediaID,
-		UserID:  userIDFrom(claimsFrom(r)),
-	})
-	if errors.Is(err, sql.ErrNoRows) {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-	if err != nil {
-		slog.Error("get my comment", "error", err)
-		writeError(w, http.StatusInternalServerError, "internal server error")
-		return
-	}
-	writeJSON(w, http.StatusOK, comm)
-}
-
 // GET /api/media/{mediaID}/comments?before=0&page_size=20
 // Returns {"comments": [...], "next_before": <id or null>}, newest first.
 // For the next page, call again with before=next_before.
@@ -262,11 +238,6 @@ func (h *Handler) PostComment(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if isFKError(err) {
 			writeError(w, http.StatusNotFound, "media not found")
-			return
-		}
-		// The unique index on (user_id, media_id): one review per title
-		if strings.Contains(err.Error(), "UNIQUE constraint failed") {
-			writeError(w, http.StatusConflict, "you've already reviewed this; edit your review instead")
 			return
 		}
 		slog.Error("create comment", "error", err)

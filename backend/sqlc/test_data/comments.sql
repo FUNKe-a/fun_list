@@ -125,7 +125,7 @@ insert into comments (user_id, media_id, content, rating) values (6, 22, 'Set of
 insert into comments (user_id, media_id, content, rating) values (173, 1, 'A frozen cheesy bake made with cauliflower, great as a side dish or a vegetarian meal.', 5);
 insert into comments (user_id, media_id, content, rating) values (81, 83, 'Spicy jalapenos stuffed with cheese, ideal for appetizers.', 5);
 insert into comments (user_id, media_id, content, rating) values (193, 69, 'Fresh salad with pears, gorgonzola cheese, and nuts, perfect for lunch.', 6);
-insert into comments (user_id, media_id, content, rating) values (124, 131, 'Wild-caught salmon filets, perfect for grilling or baking.', 3);
+insert into comments (user_id, media_id, content, rating) values (124, 130, 'Wild-caught salmon filets, perfect for grilling or baking.', 3);
 insert into comments (user_id, media_id, content, rating) values (161, 184, 'Handy belt for carrying garden tools while working.', 10);
 insert into comments (user_id, media_id, content, rating) values (145, 118, 'Flexible light strips for creative home decor.', 4);
 insert into comments (user_id, media_id, content, rating) values (112, 61, 'Sweet and salty popcorn with sea salt and caramel, a tasty treat.', 10);
