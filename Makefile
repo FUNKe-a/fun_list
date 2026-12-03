@@ -11,6 +11,9 @@ dev-api:
 dev-web:
 	cd frontend && pnpm run dev
 
-# create admin account. admin: admin
-make-admin:
-	sqlite3 backend/data/data.db "INSERT INTO app_users (username, password_hash, role) VALUES ('admin', '\$$2a\$$10\$$21uJ2hiOaaTcTyTSyrBrEuCOCfgEAhgKdhehQdpbwg6botZxeSgpq', 'admin') ON CONFLICT (username) DO NOTHING; SELECT changes() || ' admin user(s) created';"
+release:
+	mkdir release && mkdir release/keys
+	mkdir release/sqlc && cp -r backend/sqlc/migrations release/sqlc
+	cd frontend && pnpm run build
+	mkdir release/frontend && cp -r frontend/dist release/frontend
+	cd backend && go build -o ../release/fun_list .
