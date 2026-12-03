@@ -7,14 +7,10 @@ const props = defineProps({
 })
 
 const year = computed(() => toYear(props.media.released_at))
-
-// Placeholder "poster": the title's first letter
-const initial = computed(() => props.media.title?.trim()[0]?.toUpperCase() ?? '?')
 </script>
 
 <template>
   <RouterLink :to="`/media/${media.media_id}`" class="card">
-    <div class="poster">{{ initial }}</div>
 
     <div class="info">
       <h3 class="title">{{ media.title }}</h3>
@@ -40,16 +36,6 @@ const initial = computed(() => props.media.title?.trim()[0]?.toUpperCase() ?? '?
 .card:hover {
   transform: translateY(-3px);
   border-color: rgba(255, 255, 255, 0.18);
-}
-
-.poster {
-  aspect-ratio: 2 / 3;            /* standard movie poster shape */
-  display: grid;
-  place-items: center;
-  font-size: 3rem;
-  font-weight: 800;
-  color: var(--accent, #f5c518);
-  background: linear-gradient(160deg, #2a2a2a, #161616);
 }
 
 .info {

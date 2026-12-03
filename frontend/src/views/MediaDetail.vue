@@ -34,7 +34,6 @@ const posting = ref(false)
 const postError = ref('')
 
 const year = computed(() => toYear(media.value?.released_at))
-const initial = computed(() => media.value?.title?.trim()[0]?.toUpperCase() ?? '?')
 const hasPrev = computed(() => pageIndex.value > 0)
 const isStaff = computed(() => ['moderator', 'admin'].includes(user.value?.role))
 
@@ -270,9 +269,8 @@ async function deleteComment(comment) {
         </div>
       </div>
 
-      <!-- ─── Top: poster + info ─── -->
+      <!-- ─── Top: info ─── -->
       <div class="hero">
-        <div class="poster placeholder">{{ initial }}</div>
 
         <div class="details">
           <h1>
@@ -430,26 +428,10 @@ async function deleteComment(comment) {
 /* ─── Hero ─── */
 
 .hero {
-  display: grid;
-  grid-template-columns: 240px 1fr;
-  gap: 2rem;
-  align-items: start;
+  max-width: 760px;
 }
 
-.poster {
-  width: 100%;
-  aspect-ratio: 2 / 3;
-  border-radius: var(--radius, 8px);
-}
 
-.placeholder {
-  display: grid;
-  place-items: center;
-  font-size: 4rem;
-  font-weight: 800;
-  color: var(--accent, #f5c518);
-  background: linear-gradient(160deg, #2a2a2a, #161616);
-}
 
 h1 {
   margin: 0;
@@ -684,20 +666,11 @@ select {
   cursor: default;
 }
 
-/* ─── Phones: stack poster above info ─── */
+/* ─── Phones ─── */
 
 @media (max-width: 640px) {
   .detail-page {
     padding: 1rem;
-  }
-
-  .hero {
-    grid-template-columns: 1fr;
-    gap: 1.25rem;
-  }
-
-  .poster {
-    max-width: 200px;
   }
 
   h1 {
