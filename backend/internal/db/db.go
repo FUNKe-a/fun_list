@@ -34,16 +34,6 @@ func Init(dbPath string) *sql.DB {
 
 	seedAdmin(db)
 
-	// content_u, _ := os.ReadFile("db/test_data/app_users.sql")
-	// content_d, _ := os.ReadFile("db/test_data/directors.sql")
-	// content_m, _ := os.ReadFile("db/test_data/media.sql")
-	// content_c, _ := os.ReadFile("db/test_data/comments.sql")
-	//
-	// db.Exec(string(content_u))
-	// db.Exec(string(content_d))
-	// db.Exec(string(content_m))
-	// db.Exec(string(content_c))
-
 	return db
 }
 
@@ -58,7 +48,6 @@ func seedAdmin(db *sql.DB) {
 		return
 	}
 
-	// One statement, so the "no users yet?" check and the insert can't race
 	res, err := db.Exec(`
 		INSERT INTO app_users (username, password_hash, role)
 		SELECT 'admin', ?, 'admin'
