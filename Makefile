@@ -1,4 +1,5 @@
 include .env
+export
 
 gen-keys:
 	mkdir -p backend/keys
@@ -9,3 +10,10 @@ dev-api:
 
 dev-web:
 	cd frontend && pnpm run dev
+
+release:
+	mkdir release && mkdir release/keys
+	mkdir release/sqlc && cp -r backend/sqlc/migrations release/sqlc
+	cd frontend && pnpm run build
+	mkdir release/frontend && cp -r frontend/dist release/frontend
+	cd backend && go build -o ../release/fun_list .

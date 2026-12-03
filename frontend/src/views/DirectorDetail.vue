@@ -1,10 +1,12 @@
 <script setup>
+import ArrowIcon from '../components/ArrowIcon.vue'
 import { ref, computed, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
-import { apiFetch } from '../composables/auth'
+import { apiFetch, isStaff } from '../composables/auth'
 import { usePagedList } from '../composables/usePagedList'
-import { toYear, initials } from '../utils/format'
+import { toYear } from '../utils/format'
 import MediaCard from '../components/MediaCard.vue'
+import StaffDeleteButton from '../components/StaffDeleteButton.vue'
 
 const route = useRoute()
 
@@ -49,9 +51,9 @@ async function loadDirector(id) {
 // Load now, and again when going from /directors/1 to /directors/2
 watch(() => route.params.id, (id) => { if (id) loadDirector(id) }, { immediate: true })
 
-// ─── Filmography (paged, 12 per page: fills 6, 4, 3 and 2 columns evenly) ───
+// ─── Their media (paged, 12 per page: fills 6, 4, 3 and 2 columns evenly) ───
 
-const filmography = ref(null)   // template ref, to scroll back to the grid on page change
+const mediaSection = ref(null)   // template ref, to scroll back to the grid on page change
 
 const {
   items: media,
@@ -67,7 +69,7 @@ const {
 async function changePage(p) {
   goTo(p)
   await nextTick()
-  filmography.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  mediaSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 </script>
 
@@ -77,15 +79,24 @@ async function changePage(p) {
 
     <div v-else-if="error" class="message">
       <p>{{ error }}</p>
-      <RouterLink to="/directors">← Back to all directors</RouterLink>
+      <RouterLink to="/directors"><ArrowIcon direction="left" /> Back to all directors</RouterLink>
     </div>
 
     <template v-else-if="director">
-      <RouterLink to="/directors" class="back">← All directors</RouterLink>
+      <div class="top-bar">
+        <RouterLink to="/directors" class="back"><ArrowIcon direction="left" /> All directors</RouterLink>
+        <div class="staff-actions">
+          <RouterLink v-if="isStaff" :to="`/directors/${director.director_id}/edit`" class="staff-link">Edit</RouterLink>
+          <StaffDeleteButton
+            :url="`/api/directors/${director.director_id}`"
+            :confirm-text="`Delete ${director.name}? This can't be undone.`"
+            redirect="/directors"
+          />
+        </div>
+      </div>
 
-      <!-- ─── Top: avatar + info ─── -->
+      <!-- ─── Top: info ─── -->
       <div class="hero">
-        <div class="avatar" aria-hidden="true">{{ initials(director.name) }}</div>
 
         <div class="details">
           <h1>{{ director.name }}</h1>
@@ -94,11 +105,18 @@ async function changePage(p) {
         </div>
       </div>
 
-      <!-- ─── Filmography ─── -->
-      <section ref="filmography" class="filmography">
+      <!-- ─── Media ─── -->
+      <section ref="mediaSection" class="media-section">
         <h2>
-          Filmography
+          Media
           <span v-if="total" class="count">{{ total }}</span>
+          <RouterLink
+            v-if="isStaff"
+            :to="{ path: '/media/new', query: { director_id: director.director_id } }"
+            class="staff-link add-media"
+          >
+            + Add media
+          </RouterLink>
         </h2>
 
         <div v-if="mediaError" class="hint">
@@ -116,10 +134,10 @@ async function changePage(p) {
             <MediaCard v-for="item in media" :key="item.media_id" :media="item" />
           </div>
 
-          <nav v-if="totalPages > 1" class="pager" aria-label="Filmography pages">
-            <button class="pager-button" :disabled="page <= 1" @click="changePage(page - 1)">← Prev</button>
+          <nav v-if="totalPages > 1" class="pager">
+            <button class="pager-button" :disabled="page <= 1" @click="changePage(page - 1)"><ArrowIcon direction="left" /> Prev</button>
             <span>Page {{ page }} of {{ totalPages }}</span>
-            <button class="pager-button" :disabled="page >= totalPages" @click="changePage(page + 1)">Next →</button>
+            <button class="pager-button" :disabled="page >= totalPages" @click="changePage(page + 1)">Next <ArrowIcon direction="right" /></button>
           </nav>
         </template>
       </section>
@@ -140,9 +158,17 @@ async function changePage(p) {
   opacity: 0.8;
 }
 
+/* Back link on the left, staff-only Delete on the right */
+.top-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
 .back {
   display: inline-block;
-  margin-bottom: 1.25rem;
   color: var(--text, #f5f5f5);
   opacity: 0.6;
   text-decoration: none;
@@ -155,24 +181,9 @@ async function changePage(p) {
 /* ─── Hero ─── */
 
 .hero {
-  display: grid;
-  grid-template-columns: 160px 1fr;
-  gap: 2rem;
-  align-items: start;
+  max-width: 760px;
 }
 
-.avatar {
-  width: 160px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 3rem;
-  font-weight: 800;
-  color: var(--accent, #f5c518);
-  background: linear-gradient(160deg, #2a2a2a, #161616);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
 
 h1 {
   margin: 0;
@@ -193,19 +204,24 @@ h1 {
   white-space: pre-wrap;
 }
 
-/* ─── Filmography ─── */
+/* ─── Media ─── */
 
-.filmography {
+.media-section {
   margin-top: 3rem;
   scroll-margin-top: 5rem;   /* when scrolled to, stop below the sticky header */
 }
 
-.filmography h2 {
+.media-section h2 {
   display: flex;
   align-items: baseline;
   gap: 0.6rem;
   margin: 0 0 1rem;
   font-size: 1.3rem;
+}
+
+.add-media {
+  margin-left: auto;
+  font-weight: 500;
 }
 
 .count {
@@ -268,22 +284,6 @@ h1 {
 
 @media (max-width: 700px) {
   .grid { grid-template-columns: repeat(3, 1fr); }
-
-  .hero {
-    grid-template-columns: 1fr;
-    justify-items: center;
-    text-align: center;
-    gap: 1.25rem;
-  }
-
-  .avatar {
-    width: 120px;
-    font-size: 2.4rem;
-  }
-
-  .bio {
-    text-align: left;
-  }
 }
 
 @media (max-width: 500px) {

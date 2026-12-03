@@ -1,4 +1,6 @@
 <script setup>
+import ArrowIcon from '../components/ArrowIcon.vue'
+import { isStaff } from '../composables/auth'
 import { usePagedList } from '../composables/usePagedList'
 import DirectorCard from '../components/DirectorCard.vue'
 
@@ -11,6 +13,7 @@ const { items, total, page, totalPages, loading, error, goTo, reload } =
     <header class="page-header">
       <h1>Directors</h1>
       <span v-if="total" class="count">{{ total }} directors</span>
+      <RouterLink v-if="isStaff" to="/directors/new" class="staff-link primary add">+ Add director</RouterLink>
     </header>
 
     <div v-if="error" class="message">
@@ -28,10 +31,10 @@ const { items, total, page, totalPages, loading, error, goTo, reload } =
         <DirectorCard v-for="director in items" :key="director.director_id" :director="director" />
       </div>
 
-      <nav v-if="totalPages > 1" class="pager" aria-label="Pagination">
-        <button class="pager-button" :disabled="page <= 1" @click="goTo(page - 1)">← Prev</button>
+      <nav v-if="totalPages > 1" class="pager">
+        <button class="pager-button" :disabled="page <= 1" @click="goTo(page - 1)"><ArrowIcon direction="left" /> Prev</button>
         <span>Page {{ page }} of {{ totalPages }}</span>
-        <button class="pager-button" :disabled="page >= totalPages" @click="goTo(page + 1)">Next →</button>
+        <button class="pager-button" :disabled="page >= totalPages" @click="goTo(page + 1)">Next <ArrowIcon direction="right" /></button>
       </nav>
     </template>
   </section>
@@ -55,6 +58,11 @@ const { items, total, page, totalPages, loading, error, goTo, reload } =
   margin: 0;
 }
 
+.add {
+  margin-left: auto;
+  align-self: center;
+}
+
 .count {
   opacity: 0.6;
 }
@@ -62,7 +70,7 @@ const { items, total, page, totalPages, loading, error, goTo, reload } =
 /* As many 180px+ columns as fit */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 1rem;
   transition: opacity 0.15s;
 }
@@ -111,7 +119,7 @@ const { items, total, page, totalPages, loading, error, goTo, reload } =
   }
 
   .grid {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
     gap: 0.75rem;
   }
 }

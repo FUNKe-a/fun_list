@@ -95,3 +95,14 @@ export async function logout() {
     user.value = null
   }
 }
+
+// Moderators and admins can add, edit and delete media and directors
+export const isStaff = computed(() => ['moderator', 'admin'].includes(user.value?.role))
+
+// Pull a readable message out of an error response
+// (works with {"errors": [...]}, {"message": "..."} or {"error": "..."}).
+export async function errorMessage(res, fallback) {
+  const data = await res.json().catch(() => null)
+  if (Array.isArray(data?.errors)) return data.errors.join(' ')
+  return data?.message || data?.error || fallback
+}

@@ -32,7 +32,7 @@ async function submit() {
     <form class="auth-card" @submit.prevent="submit">
       <h1>Log in</h1>
 
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <p v-if="error" class="error">{{ error }}</p>
 
       <label class="field">
         <span>Username</span>

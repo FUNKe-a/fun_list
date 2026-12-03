@@ -1,8 +1,11 @@
 <script setup>
+import ArrowIcon from '../components/ArrowIcon.vue'
 import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { apiFetch, user, isLoggedIn } from '../composables/auth'
-import { toYear, formatDate } from '../utils/format'
+import { apiFetch, isLoggedIn, isStaff, errorMessage } from '../composables/auth'
+import { toYear } from '../utils/format'
+import StaffDeleteButton from '../components/StaffDeleteButton.vue'
+import CommentList from '../components/CommentList.vue'
 
 const route = useRoute()
 
@@ -32,21 +35,7 @@ const posting = ref(false)
 const postError = ref('')
 
 const year = computed(() => toYear(media.value?.released_at))
-const initial = computed(() => media.value?.title?.trim()[0]?.toUpperCase() ?? '?')
 const hasPrev = computed(() => pageIndex.value > 0)
-const isStaff = computed(() => ['moderator', 'admin'].includes(user.value?.role))
-
-function canDelete(comment) {
-  return isLoggedIn.value && (isStaff.value || comment.username === user.value.username)
-}
-
-// Pull a readable message out of an error response
-// (works with {"errors": [...]}, {"message": "..."} or {"error": "..."}).
-async function errorMessage(res, fallback) {
-  const data = await res.json().catch(() => null)
-  if (Array.isArray(data?.errors)) return data.errors.join(' ')
-  return data?.message || data?.error || fallback
-}
 
 // ─── Loading ───────────────────────────────────────────────────
 
@@ -115,7 +104,7 @@ async function loadComments() {
     // (The backend's own next_before only means "this page was full", which
     // gives an empty last page when the count is an exact multiple of 5.)
     const res = await apiFetch(
-      `/api/comments?media_id=${mediaId}&before=${before}&page_size=${COMMENTS_PER_PAGE + 1}`,
+      `/api/media/${mediaId}/comments?before=${before}&page_size=${COMMENTS_PER_PAGE + 1}`,
     )
     if (!res.ok) throw new Error(await errorMessage(res, 'Failed to load reviews.'))
     const data = await res.json()
@@ -165,11 +154,10 @@ async function postComment() {
   postError.value = ''
   posting.value = true
   try {
-    const res = await apiFetch('/api/comments', {
+    const res = await apiFetch(`/api/media/${media.value.media_id}/comments`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        media_id: media.value.media_id,
         content: newContent.value,
         rating: newRating.value,
       }),
@@ -186,18 +174,6 @@ async function postComment() {
     posting.value = false
   }
 }
-
-async function deleteComment(comment) {
-  if (!confirm('Delete this review?')) return
-  const res = await apiFetch(`/api/comments/${comment.comment_id}`, { method: 'DELETE' })
-  if (!res.ok) {
-    commentsError.value = await errorMessage(res, 'Failed to delete review.')
-    return
-  }
-
-  // Reload this page so it fills back up to 5 (steps back by itself if it's now empty)
-  await loadComments()
-}
 </script>
 
 <template>
@@ -206,15 +182,24 @@ async function deleteComment(comment) {
 
     <div v-else-if="error" class="message">
       <p>{{ error }}</p>
-      <RouterLink to="/media">← Back to all media</RouterLink>
+      <RouterLink to="/media"><ArrowIcon direction="left" /> Back to all media</RouterLink>
     </div>
 
     <template v-else-if="media">
-      <RouterLink to="/media" class="back">← All media</RouterLink>
+      <div class="top-bar">
+        <RouterLink to="/media" class="back"><ArrowIcon direction="left" /> All media</RouterLink>
+        <div class="staff-actions">
+          <RouterLink v-if="isStaff" :to="`/media/${media.media_id}/edit`" class="staff-link">Edit</RouterLink>
+          <StaffDeleteButton
+            :url="`/api/media/${media.media_id}`"
+            :confirm-text="`Delete “${media.title}”? All of its reviews will be deleted too. This can't be undone.`"
+            redirect="/media"
+          />
+        </div>
+      </div>
 
-      <!-- ─── Top: poster + info ─── -->
+      <!-- ─── Top: info ─── -->
       <div class="hero">
-        <div class="poster placeholder" aria-hidden="true">{{ initial }}</div>
 
         <div class="details">
           <h1>
@@ -267,38 +252,27 @@ async function deleteComment(comment) {
           No reviews yet.
         </p>
 
-        <!-- dimmed while the next/previous page loads -->
-        <ul class="review-list" :class="{ dimmed: commentsLoading }">
-          <li v-for="c in comments" :key="c.comment_id" class="review">
-            <div class="review-head">
-              <strong>{{ c.username }}</strong>
-              <span class="score">★ {{ c.rating }}/10</span>
-              <span class="date">{{ formatDate(c.created_at) }}</span>
-              <button v-if="canDelete(c)" class="link-button" @click="deleteComment(c)">Delete</button>
-            </div>
-            <p class="review-body">{{ c.content }}</p>
-          </li>
-        </ul>
+        <!-- after an edit or delete, reload this page so it fills back up to 5
+             (it steps back by itself if it's now empty) -->
+        <CommentList :comments="comments" :loading="commentsLoading" @changed="loadComments()" />
 
         <p v-if="commentsError" class="error">
           {{ commentsError }}
           <button class="link-button retry" @click="loadComments()">Retry</button>
         </p>
 
-        <nav v-if="hasPrev || hasNext" class="pager" aria-label="Review pages">
+        <nav v-if="hasPrev || hasNext" class="pager">
           <button
             class="arrow"
             :disabled="!hasPrev || commentsLoading"
-            aria-label="Previous page"
             @click="prevPage"
-          >←</button>
+          ><ArrowIcon direction="left" /></button>
           <span>Page {{ pageIndex + 1 }}</span>
           <button
             class="arrow"
             :disabled="!hasNext || commentsLoading"
-            aria-label="Next page"
             @click="nextPage"
-          >→</button>
+          ><ArrowIcon direction="right" /></button>
         </nav>
       </section>
     </template>
@@ -318,9 +292,17 @@ async function deleteComment(comment) {
   opacity: 0.8;
 }
 
+/* Back link on the left, staff-only Delete on the right */
+.top-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
 .back {
   display: inline-block;
-  margin-bottom: 1.25rem;
   color: var(--text, #f5f5f5);
   opacity: 0.6;
   text-decoration: none;
@@ -333,26 +315,10 @@ async function deleteComment(comment) {
 /* ─── Hero ─── */
 
 .hero {
-  display: grid;
-  grid-template-columns: 240px 1fr;
-  gap: 2rem;
-  align-items: start;
+  max-width: 760px;
 }
 
-.poster {
-  width: 100%;
-  aspect-ratio: 2 / 3;
-  border-radius: var(--radius, 8px);
-}
 
-.placeholder {
-  display: grid;
-  place-items: center;
-  font-size: 4rem;
-  font-weight: 800;
-  color: var(--accent, #f5c518);
-  background: linear-gradient(160deg, #2a2a2a, #161616);
-}
 
 h1 {
   margin: 0;
@@ -458,41 +424,7 @@ select {
   cursor: default;
 }
 
-.review-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  transition: opacity 0.15s;
-}
-
-.review-list.dimmed {
-  opacity: 0.5;
-}
-
-.review {
-  padding: 1rem 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.review-head {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.score {
-  color: var(--accent, #f5c518);
-  font-weight: 600;
-}
-
-.date {
-  font-size: 0.85rem;
-  opacity: 0.5;
-}
-
 .link-button {
-  margin-left: auto;
   padding: 0;
   border: none;
   background: none;
@@ -505,13 +437,6 @@ select {
 
 .link-button:hover {
   opacity: 1;
-  color: #ff8a8a;
-}
-
-.review-body {
-  margin: 0.4rem 0 0;
-  line-height: 1.55;
-  white-space: pre-wrap;
 }
 
 .hint {
@@ -569,20 +494,11 @@ select {
   cursor: default;
 }
 
-/* ─── Phones: stack poster above info ─── */
+/* ─── Phones ─── */
 
 @media (max-width: 640px) {
   .detail-page {
     padding: 1rem;
-  }
-
-  .hero {
-    grid-template-columns: 1fr;
-    gap: 1.25rem;
-  }
-
-  .poster {
-    max-width: 200px;
   }
 
   h1 {

@@ -1,4 +1,6 @@
 <script setup>
+import ArrowIcon from '../components/ArrowIcon.vue'
+import { isStaff } from '../composables/auth'
 import { usePagedList } from '../composables/usePagedList'
 import MediaCard from '../components/MediaCard.vue'
 
@@ -11,6 +13,7 @@ const { items, total, page, totalPages, loading, error, goTo, reload } =
     <header class="page-header">
       <h1>Media</h1>
       <span v-if="total" class="count">{{ total }} titles</span>
+      <RouterLink v-if="isStaff" to="/media/new" class="staff-link primary add">+ Add media</RouterLink>
     </header>
 
     <div v-if="error" class="message">
@@ -28,10 +31,10 @@ const { items, total, page, totalPages, loading, error, goTo, reload } =
         <MediaCard v-for="item in items" :key="item.media_id" :media="item" />
       </div>
 
-      <nav v-if="totalPages > 1" class="pager" aria-label="Pagination">
-        <button class="pager-button" :disabled="page <= 1" @click="goTo(page - 1)">← Prev</button>
+      <nav v-if="totalPages > 1" class="pager">
+        <button class="pager-button" :disabled="page <= 1" @click="goTo(page - 1)"><ArrowIcon direction="left" /> Prev</button>
         <span>Page {{ page }} of {{ totalPages }}</span>
-        <button class="pager-button" :disabled="page >= totalPages" @click="goTo(page + 1)">Next →</button>
+        <button class="pager-button" :disabled="page >= totalPages" @click="goTo(page + 1)">Next <ArrowIcon direction="right" /></button>
       </nav>
     </template>
   </section>
@@ -53,6 +56,11 @@ const { items, total, page, totalPages, loading, error, goTo, reload } =
 
 .page-header h1 {
   margin: 0;
+}
+
+.add {
+  margin-left: auto;
+  align-self: center;
 }
 
 .count {

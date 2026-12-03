@@ -28,7 +28,8 @@ INSERT INTO media (
 )
 RETURNING *;
 
--- name: DeleteMedia :exec
+-- Delete the media's comments first (foreign key).
+-- name: DeleteMedia :execrows
 DELETE FROM media
 WHERE media_id = ?;
 
