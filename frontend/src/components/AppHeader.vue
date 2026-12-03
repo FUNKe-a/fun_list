@@ -104,9 +104,18 @@ async function handleLogout() {
       :aria-label="mobileOpen ? 'Close menu' : 'Open menu'"
       @click="toggleMobile"
     >
-      <span class="bars" :class="{ open: mobileOpen }" aria-hidden="true">
-        <span /><span /><span />
-      </span>
+      <svg
+        class="icon"
+        :class="{ open: mobileOpen }"
+        viewBox="0 0 24 24"
+        width="24"
+        height="24"
+        aria-hidden="true"
+      >
+        <line x1="4" y1="6" x2="20" y2="6" />
+        <line x1="4" y1="12" x2="20" y2="12" />
+        <line x1="4" y1="18" x2="20" y2="18" />
+      </svg>
     </button>
 
     <div v-if="mobileOpen" class="backdrop" aria-hidden="true" @click="closeMenus" />
@@ -298,30 +307,22 @@ async function handleLogout() {
     background: rgba(255, 255, 255, 0.08);
   }
 
-  .bars {
-    position: relative;
-    width: 20px;
-    height: 14px;
+  /* ☰ drawn as three SVG lines, in the text colour */
+  .icon line {
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    /* rotate around the middle of the 24×24 icon, not the SVG's top-left */
+    transform-box: view-box;
+    transform-origin: center;
+    transition: transform 0.2s, opacity 0.2s;
   }
 
-  .bars span {
-    position: absolute;
-    left: 0;
-    width: 100%;
-    height: 2px;
-    border-radius: 2px;
-    background: currentColor;
-    transition: transform 0.2s, opacity 0.2s, top 0.2s;
-  }
-
-  .bars span:nth-child(1) { top: 0; }
-  .bars span:nth-child(2) { top: 6px; }
-  .bars span:nth-child(3) { top: 12px; }
-
-  /* ☰ turns into ✕ */
-  .bars.open span:nth-child(1) { top: 6px; transform: rotate(45deg); }
-  .bars.open span:nth-child(2) { opacity: 0; }
-  .bars.open span:nth-child(3) { top: 6px; transform: rotate(-45deg); }
+  /* ☰ turns into ✕: the outer lines move to the middle (translateY runs
+     first, it's the right-most) and then rotate; the middle one fades out */
+  .icon.open line:nth-child(1) { transform: rotate(45deg) translateY(6px); }
+  .icon.open line:nth-child(2) { opacity: 0; }
+  .icon.open line:nth-child(3) { transform: rotate(-45deg) translateY(-6px); }
 
   /* Dims the page behind the menu; tapping it closes the menu */
   .backdrop {
