@@ -3,7 +3,7 @@ import ArrowIcon from '../components/ArrowIcon.vue'
 import { ref, onMounted } from 'vue'
 import { apiFetch, errorMessage } from '../composables/auth'
 import { usePagedList } from '../composables/usePagedList'
-import { formatDate } from '../utils/format'
+import CommentList from '../components/CommentList.vue'
 
 // ─── Account ───────────────────────────────────────────────────
 
@@ -32,6 +32,13 @@ const {
   goTo,
   reload,
 } = usePagedList('/api/me/comments', 10, { scrollToTop: false })
+
+// After an edit or delete: reload this page, and if you just deleted the
+// only review on the last page, step back to the page before it
+async function onReviewsChanged() {
+  await reload()
+  if (page.value > totalPages.value) goTo(totalPages.value)
+}
 
 // ─── Change password ───────────────────────────────────────────
 
@@ -111,16 +118,13 @@ async function changePassword() {
           </p>
 
           <template v-else>
-            <ul class="review-list" :class="{ dimmed: reviewsLoading }">
-              <li v-for="r in reviews" :key="r.comment_id" class="review">
-                <div class="review-head">
-                  <RouterLink :to="`/media/${r.media_id}`" class="title">{{ r.media_title }}</RouterLink>
-                  <span class="score">★ {{ r.rating }}/10</span>
-                  <span class="date">{{ formatDate(r.created_at) }}</span>
-                </div>
-                <p class="review-body">{{ r.content }}</p>
-              </li>
-            </ul>
+            <CommentList
+              :comments="reviews"
+              :loading="reviewsLoading"
+              mine
+              show-media
+              @changed="onReviewsChanged"
+            />
 
             <nav v-if="totalPages > 1" class="pager">
               <button class="button arrow" :disabled="page <= 1" @click="goTo(page - 1)"><ArrowIcon direction="left" /></button>
@@ -236,54 +240,6 @@ h1 {
 }
 
 /* ─── Reviews ─── */
-
-.review-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  transition: opacity 0.15s;
-}
-
-.review-list.dimmed {
-  opacity: 0.5;
-}
-
-.review {
-  padding: 1rem 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.review-head {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-.title {
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.title:hover {
-  text-decoration: underline;
-}
-
-.score {
-  color: var(--accent, #f5c518);
-  font-weight: 600;
-}
-
-.date {
-  font-size: 0.85rem;
-  opacity: 0.5;
-}
-
-.review-body {
-  margin: 0.4rem 0 0;
-  line-height: 1.55;
-  white-space: pre-wrap;
-}
 
 .pager {
   display: flex;

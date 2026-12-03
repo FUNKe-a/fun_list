@@ -2,9 +2,10 @@
 import ArrowIcon from '../components/ArrowIcon.vue'
 import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { apiFetch, user, isLoggedIn } from '../composables/auth'
-import { toYear, formatDate } from '../utils/format'
+import { apiFetch, isLoggedIn, isStaff, errorMessage } from '../composables/auth'
+import { toYear } from '../utils/format'
 import StaffDeleteButton from '../components/StaffDeleteButton.vue'
+import CommentList from '../components/CommentList.vue'
 
 const route = useRoute()
 
@@ -35,23 +36,6 @@ const postError = ref('')
 
 const year = computed(() => toYear(media.value?.released_at))
 const hasPrev = computed(() => pageIndex.value > 0)
-const isStaff = computed(() => ['moderator', 'admin'].includes(user.value?.role))
-
-function canEdit(comment) {
-  return isLoggedIn.value && comment.user_id === user.value.id
-}
-
-function canDelete(comment) {
-  return isLoggedIn.value && (isStaff.value || comment.username === user.value.username)
-}
-
-// Pull a readable message out of an error response
-// (works with {"errors": [...]}, {"message": "..."} or {"error": "..."}).
-async function errorMessage(res, fallback) {
-  const data = await res.json().catch(() => null)
-  if (Array.isArray(data?.errors)) return data.errors.join(' ')
-  return data?.message || data?.error || fallback
-}
 
 // ─── Loading ───────────────────────────────────────────────────
 
@@ -190,61 +174,6 @@ async function postComment() {
     posting.value = false
   }
 }
-
-// ─── Editing your own review (one at a time, in place) ─────────
-
-const editingId = ref(null)
-const editContent = ref('')
-const editRating = ref(8)
-const editSaving = ref(false)
-const editError = ref('')
-
-function startEdit(comment) {
-  editingId.value = comment.comment_id
-  editContent.value = comment.content
-  editRating.value = comment.rating
-  editError.value = ''
-}
-
-function cancelEdit() {
-  editingId.value = null
-}
-
-async function saveEdit(comment) {
-  editSaving.value = true
-  editError.value = ''
-  try {
-    const res = await apiFetch(`/api/media/${comment.media_id}/comments/${comment.comment_id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: editContent.value, rating: editRating.value }),
-    })
-    if (!res.ok) throw new Error(await errorMessage(res, 'Failed to save review.'))
-    const updated = await res.json()
-    comment.content = updated.content
-    comment.rating = updated.rating
-    editingId.value = null
-  } catch (e) {
-    editError.value = e.message
-  } finally {
-    editSaving.value = false
-  }
-}
-
-async function deleteComment(comment) {
-  if (!confirm('Delete this review?')) return
-  const res = await apiFetch(
-    `/api/media/${comment.media_id}/comments/${comment.comment_id}`,
-    { method: 'DELETE' },
-  )
-  if (!res.ok) {
-    commentsError.value = await errorMessage(res, 'Failed to delete review.')
-    return
-  }
-
-  // Reload this page so it fills back up to 5 (steps back by itself if it's now empty)
-  await loadComments()
-}
 </script>
 
 <template>
@@ -323,51 +252,9 @@ async function deleteComment(comment) {
           No reviews yet.
         </p>
 
-        <!-- dimmed while the next/previous page loads -->
-        <ul class="review-list" :class="{ dimmed: commentsLoading }">
-          <li v-for="c in comments" :key="c.comment_id" class="review">
-            <div class="review-head">
-              <strong>{{ c.username }}</strong>
-              <span class="score">★ {{ c.rating }}/10</span>
-              <span class="date">{{ formatDate(c.created_at) }}</span>
-              <span class="review-actions">
-                <button
-                  v-if="canEdit(c) && editingId !== c.comment_id"
-                  class="link-button"
-                  @click="startEdit(c)"
-                >
-                  Edit
-                </button>
-                <button v-if="canDelete(c)" class="link-button danger" @click="deleteComment(c)">Delete</button>
-              </span>
-            </div>
-
-            <form
-              v-if="editingId === c.comment_id"
-              class="review-form edit"
-              @submit.prevent="saveEdit(c)"
-            >
-              <textarea v-model="editContent" rows="3" maxlength="2000" required />
-              <div class="form-row">
-                <label class="rating-select">
-                  Rating
-                  <select v-model.number="editRating">
-                    <option v-for="n in 10" :key="n" :value="n">{{ n }}</option>
-                  </select>
-                  / 10
-                </label>
-                <span class="edit-buttons">
-                  <button type="button" class="link-button" @click="cancelEdit">Cancel</button>
-                  <button class="submit" :disabled="editSaving">
-                    {{ editSaving ? 'Saving…' : 'Save' }}
-                  </button>
-                </span>
-              </div>
-              <p v-if="editError" class="error">{{ editError }}</p>
-            </form>
-            <p v-else class="review-body">{{ c.content }}</p>
-          </li>
-        </ul>
+        <!-- after an edit or delete, reload this page so it fills back up to 5
+             (it steps back by itself if it's now empty) -->
+        <CommentList :comments="comments" :loading="commentsLoading" @changed="loadComments()" />
 
         <p v-if="commentsError" class="error">
           {{ commentsError }}
@@ -537,55 +424,6 @@ select {
   cursor: default;
 }
 
-.review-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  transition: opacity 0.15s;
-}
-
-.review-list.dimmed {
-  opacity: 0.5;
-}
-
-.review {
-  padding: 1rem 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.review-head {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.score {
-  color: var(--accent, #f5c518);
-  font-weight: 600;
-}
-
-.date {
-  font-size: 0.85rem;
-  opacity: 0.5;
-}
-
-.review-actions {
-  display: flex;
-  gap: 0.9rem;
-  margin-left: auto;
-}
-
-.review-form.edit {
-  margin: 0.6rem 0 0;
-}
-
-.edit-buttons {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
 .link-button {
   padding: 0;
   border: none;
@@ -599,16 +437,6 @@ select {
 
 .link-button:hover {
   opacity: 1;
-}
-
-.link-button.danger:hover {
-  color: #ff8a8a;
-}
-
-.review-body {
-  margin: 0.4rem 0 0;
-  line-height: 1.55;
-  white-space: pre-wrap;
 }
 
 .hint {
