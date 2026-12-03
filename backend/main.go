@@ -7,23 +7,31 @@ import (
 	"github.com/FUNKe-a/fun_list/internal/db/model"
 	"github.com/FUNKe-a/fun_list/internal/handlers"
 	"github.com/FUNKe-a/fun_list/internal/routes"
+	"log/slog"
 	_ "modernc.org/sqlite"
 	"net/http"
+	"os"
 	"time"
 )
 
 func main() {
-	db_conn := db.Init("db/data.db")
+	db_conn := db.Init("data/data.db")
 	defer db_conn.Close()
 
 	priv, pub := configs.ParseJWTKeys()
 	queries := model.New(db_conn)
 	handler := handlers.Handler{
+		DB:      db_conn,
 		Queries: queries,
 		Tokens:  auth.NewAuthService(priv, pub, "fun_list", 10*time.Minute, 24*time.Hour),
 	}
 
 	mux := routes.CreateMux(&handler)
 
-	http.ListenAndServe(configs.Port, mux)
+	addr := configs.Addr()
+	slog.Info("listening", "addr", "http://localhost"+addr)
+	if err := http.ListenAndServe(addr, mux); err != nil {
+		slog.Error("server stopped", "error", err)
+		os.Exit(1)
+	}
 }

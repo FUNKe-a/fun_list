@@ -3,7 +3,12 @@ SELECT * FROM directors
 WHERE director_id = ? LIMIT 1;
 
 -- name: ListDirectors :many
-SELECT * FROM directors;
+SELECT * FROM directors
+ORDER BY director_id DESC
+LIMIT sqlc.arg('page_size') OFFSET sqlc.arg('offset');
+
+-- name: CountDirectors :one
+SELECT COUNT(*) FROM directors;
 
 -- name: CreateDirector :one
 INSERT INTO directors (

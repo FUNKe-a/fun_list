@@ -45,12 +45,7 @@ func (h *Handler) HandleRegister(w http.ResponseWriter, r *http.Request) {
 	if len(in.Username) < 3 {
 		errs = append(errs, "Username must be at least 3 characters.")
 	}
-	if len(in.Password) < 8 {
-		errs = append(errs, "Password must be at least 8 characters.")
-	}
-	if len(in.Password) > 72 { // bcrypt ignores everything past 72 bytes
-		errs = append(errs, "Password must be at most 72 characters.")
-	}
+	errs = append(errs, validatePassword(in.Password)...)
 	if len(errs) > 0 {
 		writeErrors(w, errs)
 		return

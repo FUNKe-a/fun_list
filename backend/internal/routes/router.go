@@ -23,6 +23,7 @@ func CreateMux(h *handlers.Handler) *http.ServeMux {
 func apiMux(h *handlers.Handler) *http.ServeMux {
 	mux := http.NewServeMux()
 	staff := h.ValidateRole("moderator", "admin")
+	admin := h.ValidateRole("admin")
 
 	// directors
 	mux.HandleFunc("GET /directors", h.ListDirectors)
@@ -30,6 +31,7 @@ func apiMux(h *handlers.Handler) *http.ServeMux {
 	mux.HandleFunc("POST /directors", staff(h.PostDirector))
 	mux.HandleFunc("PUT /directors/{id}", staff(h.PutDirector))
 	mux.HandleFunc("DELETE /directors/{id}", staff(h.DeleteDirector))
+	mux.HandleFunc("GET /directors/{id}/media", h.ListDirectorMedia)
 
 	// media
 	mux.HandleFunc("GET /media", h.ListMedia)
@@ -38,12 +40,23 @@ func apiMux(h *handlers.Handler) *http.ServeMux {
 	mux.HandleFunc("PUT /media/{id}", staff(h.PutMedia))
 	mux.HandleFunc("DELETE /media/{id}", staff(h.DeleteMedia))
 
-	// comments (ownership is checked inside the handlers)
-	mux.HandleFunc("GET /comments", h.ListComments)
-	mux.HandleFunc("GET /comments/{id}", h.GetComment)
-	mux.HandleFunc("POST /comments", h.ValidateToken(h.PostComment))
-	mux.HandleFunc("PUT /comments/{id}", h.ValidateToken(h.PutComment))
-	mux.HandleFunc("DELETE /comments/{id}", h.ValidateToken(h.DeleteComment))
+	// comments live under the media they belong to.
+	// (ownership is checked inside the handlers)
+	mux.HandleFunc("GET /media/{mediaID}/comments", h.ListComments)
+	mux.HandleFunc("POST /media/{mediaID}/comments", h.ValidateToken(h.PostComment))
+	mux.HandleFunc("GET /media/{mediaID}/comments/{commentID}", h.GetComment)
+	mux.HandleFunc("PUT /media/{mediaID}/comments/{commentID}", h.ValidateToken(h.PutComment))
+	mux.HandleFunc("DELETE /media/{mediaID}/comments/{commentID}", h.ValidateToken(h.DeleteComment))
+
+	// users (admin panel)
+	mux.HandleFunc("GET /users", admin(h.ListUsers))
+	mux.HandleFunc("PUT /users/{id}/role", admin(h.PutUserRole))
+	mux.HandleFunc("DELETE /users/{id}", admin(h.DeleteUser))
+
+	// the logged-in user's own profile
+	mux.HandleFunc("GET /me", h.ValidateToken(h.GetMe))
+	mux.HandleFunc("GET /me/comments", h.ValidateToken(h.ListMyComments))
+	mux.HandleFunc("PUT /me/password", h.ValidateToken(h.PutMyPassword))
 
 	// auth
 	mux.HandleFunc("POST /auth/login", h.HandleLogin)

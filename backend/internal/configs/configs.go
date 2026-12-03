@@ -4,13 +4,27 @@ import (
 	"crypto/rsa"
 	"log/slog"
 	"os"
+	"strconv"
 
 	"github.com/golang-jwt/jwt/v5"
 )
 
-const (
-	Port = ":8080"
-)
+const defaultPort = 6969
+
+// Addr is the address to listen on, from the PORT environment variable
+// (default 6969), e.g. ":6969". `make dev-api` sets PORT from .env.
+func Addr() string {
+	port := defaultPort
+	if v := os.Getenv("PORT"); v != "" {
+		p, err := strconv.Atoi(v)
+		if err != nil || p < 1 || p > 65535 {
+			slog.Error("PORT must be a number from 1 to 65535", "PORT", v)
+			os.Exit(1)
+		}
+		port = p
+	}
+	return ":" + strconv.Itoa(port)
+}
 
 const jwtPrivateKeyPath = "keys/private.pem"
 

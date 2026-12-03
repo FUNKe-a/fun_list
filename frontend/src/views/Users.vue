@@ -1,0 +1,333 @@
+<script setup>
+import ArrowIcon from '../components/ArrowIcon.vue'
+import { ref } from 'vue'
+import { apiFetch, user } from '../composables/auth'
+import { usePagedList } from '../composables/usePagedList'
+
+const ROLES = ['user', 'moderator', 'admin']
+
+const { items, total, page, totalPages, loading, error, goTo, reload } =
+  usePagedList('/api/users', 20)
+
+// Per-row state, keyed by user_id
+const saving = ref({})
+const rowError = ref({})
+
+async function changeRole(u, select) {
+  const role = select.value
+  if (role === u.role) return
+  if (role === 'admin' && !confirm(`Make ${u.username} an admin? They'll be able to change everyone's role.`)) {
+    select.value = u.role   // put the <select> back
+    return
+  }
+
+  saving.value = { ...saving.value, [u.user_id]: true }
+  rowError.value = { ...rowError.value, [u.user_id]: '' }
+  try {
+    const res = await apiFetch(`/api/users/${u.user_id}/role`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role }),
+    })
+    if (!res.ok) {
+      const data = await res.json().catch(() => null)
+      throw new Error(data?.errors?.join(' ') || data?.error || 'Failed to change role.')
+    }
+    const updated = await res.json()
+    u.role = updated.role
+  } catch (e) {
+    rowError.value = { ...rowError.value, [u.user_id]: e.message }
+    select.value = u.role   // put the <select> back
+  } finally {
+    saving.value = { ...saving.value, [u.user_id]: false }
+  }
+}
+
+async function deleteUser(u) {
+  if (!confirm(`Delete ${u.username}? Their reviews will be deleted too. This can't be undone.`)) return
+
+  saving.value = { ...saving.value, [u.user_id]: true }
+  rowError.value = { ...rowError.value, [u.user_id]: '' }
+  try {
+    const res = await apiFetch(`/api/users/${u.user_id}`, { method: 'DELETE' })
+    if (!res.ok) {
+      const data = await res.json().catch(() => null)
+      throw new Error(data?.error || 'Failed to delete user.')
+    }
+    // Reload so the page fills back up (and steps back if it's now empty)
+    if (items.value.length === 1 && page.value > 1) goTo(page.value - 1)
+    else await reload()
+  } catch (e) {
+    rowError.value = { ...rowError.value, [u.user_id]: e.message }
+  } finally {
+    saving.value = { ...saving.value, [u.user_id]: false }
+  }
+}
+
+// Why a row can't be deleted, or '' if it can
+function deleteBlocked(u) {
+  if (u.user_id === user.value?.id) return "You can't delete yourself"
+  if (u.role === 'admin') return 'Change their role first to delete an admin'
+  return ''
+}
+</script>
+
+<template>
+  <section class="users-page">
+    <header class="page-header">
+      <h1>Users</h1>
+      <span v-if="total" class="count">{{ total }} users</span>
+    </header>
+
+    <div v-if="error" class="message">
+      <p>{{ error }}</p>
+      <button class="button" @click="reload">Try again</button>
+    </div>
+
+    <p v-else-if="loading && !items.length" class="message">Loading…</p>
+
+    <p v-else-if="!items.length" class="message">No users yet.</p>
+
+    <template v-else>
+      <div class="table-wrap" :class="{ dimmed: loading }">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col" class="id">ID</th>
+              <th scope="col">Username</th>
+              <th scope="col" class="email">Email</th>
+              <th scope="col">Role</th>
+              <th scope="col"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="u in items" :key="u.user_id">
+              <td class="id">{{ u.user_id }}</td>
+              <td>
+                {{ u.username }}
+                <span v-if="u.user_id === user?.id" class="you">(you)</span>
+                <span v-if="u.email" class="email-inline">{{ u.email }}</span>
+              </td>
+              <td class="email">{{ u.email || '—' }}</td>
+              <td>
+                <select
+                  :value="u.role"
+                  :disabled="u.user_id === user?.id || saving[u.user_id]"
+                  :title="u.user_id === user?.id ? 'You can\'t change your own role' : ''"
+                  @change="changeRole(u, $event.target)"
+                >
+                  <option v-for="r in ROLES" :key="r" :value="r">{{ r }}</option>
+                </select>
+                <p v-if="rowError[u.user_id]" class="error">{{ rowError[u.user_id] }}</p>
+              </td>
+              <td class="actions">
+                <button
+                  class="danger"
+                  :disabled="!!deleteBlocked(u) || saving[u.user_id]"
+                  :title="deleteBlocked(u)"
+                  @click="deleteUser(u)"
+                >
+                  Delete
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <nav v-if="totalPages > 1" class="pager">
+        <button class="button arrow" :disabled="page <= 1" @click="goTo(page - 1)"><ArrowIcon direction="left" /></button>
+        <span>{{ page }} / {{ totalPages }}</span>
+        <button class="button arrow" :disabled="page >= totalPages" @click="goTo(page + 1)"><ArrowIcon direction="right" /></button>
+      </nav>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.users-page {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.page-header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.page-header h1 {
+  margin: 0;
+}
+
+.count {
+  opacity: 0.6;
+}
+
+.button {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: var(--radius, 8px);
+  background: transparent;
+  color: var(--text, #f5f5f5);
+  font: inherit;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.arrow {
+  min-width: 2.75rem;
+  font-size: 1.1rem;
+  line-height: 1.2;
+}
+
+.button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.table-wrap {
+  overflow-x: auto;   /* table scrolls by itself on narrow screens, not the page */
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius, 8px);
+  transition: opacity 0.15s;
+}
+
+.table-wrap.dimmed {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.6rem 0.9rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+th {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.6;
+  background: var(--surface, #1f1f1f);
+}
+
+.id {
+  opacity: 0.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.email {
+  opacity: 0.8;
+  word-break: break-all;
+}
+
+.email-inline {
+  display: none;
+}
+
+.you {
+  opacity: 0.5;
+  font-size: 0.85em;
+}
+
+select {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: calc(var(--radius, 8px) - 2px);
+  background: var(--surface, #1f1f1f);
+  color: var(--text, #f5f5f5);
+  font: inherit;
+}
+
+select:disabled {
+  opacity: 0.5;
+}
+
+.actions {
+  text-align: right;
+}
+
+.danger {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid rgba(255, 107, 107, 0.4);
+  border-radius: calc(var(--radius, 8px) - 2px);
+  background: transparent;
+  color: #ff6b6b;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.danger:hover:not(:disabled) {
+  background: rgba(255, 107, 107, 0.1);
+}
+
+.danger:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.error {
+  margin: 0.3rem 0 0;
+  color: #ff6b6b;
+  font-size: 0.85rem;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.message {
+  padding: 3rem 0;
+  text-align: center;
+  opacity: 0.8;
+}
+
+@media (max-width: 500px) {
+  .users-page {
+    padding: 1rem;
+  }
+
+  th,
+  td {
+    padding: 0.5rem 0.6rem;
+  }
+}
+
+/* No room for an email column: show it under the username instead */
+@media (max-width: 600px) {
+  .id,
+  .email {
+    display: none;
+  }
+
+  .email-inline {
+    display: block;
+    font-size: 0.8rem;
+    opacity: 0.6;
+    word-break: break-all;
+  }
+}
+</style>
