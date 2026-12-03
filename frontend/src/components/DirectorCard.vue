@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { toYear, initials } from '../utils/format'
+import { toYear } from '../utils/format'
 
 const props = defineProps({
   director: { type: Object, required: true },
@@ -17,8 +17,6 @@ const lifespan = computed(() => {
 
 <template>
   <RouterLink :to="`/directors/${director.director_id}`" class="card">
-    <div class="avatar">{{ initials(director.name) }}</div>
-
     <div class="info">
       <h3 class="name">{{ director.name }}</h3>
       <p v-if="lifespan" class="lifespan">{{ lifespan }}</p>
@@ -47,21 +45,7 @@ const lifespan = computed(() => {
   border-color: rgba(255, 255, 255, 0.18);
 }
 
-.avatar {
-  width: 88px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 1.8rem;
-  font-weight: 800;
-  color: var(--accent, #f5c518);
-  background: linear-gradient(160deg, #2a2a2a, #161616);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
 .info {
-  margin-top: 0.85rem;
   width: 100%;
 }
 

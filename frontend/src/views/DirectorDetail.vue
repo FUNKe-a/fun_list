@@ -4,7 +4,7 @@ import { ref, computed, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiFetch, isStaff } from '../composables/auth'
 import { usePagedList } from '../composables/usePagedList'
-import { toYear, initials } from '../utils/format'
+import { toYear } from '../utils/format'
 import MediaCard from '../components/MediaCard.vue'
 import StaffDeleteButton from '../components/StaffDeleteButton.vue'
 
@@ -95,9 +95,8 @@ async function changePage(p) {
         </div>
       </div>
 
-      <!-- ─── Top: avatar + info ─── -->
+      <!-- ─── Top: info ─── -->
       <div class="hero">
-        <div class="avatar">{{ initials(director.name) }}</div>
 
         <div class="details">
           <h1>{{ director.name }}</h1>
@@ -182,24 +181,9 @@ async function changePage(p) {
 /* ─── Hero ─── */
 
 .hero {
-  display: grid;
-  grid-template-columns: 160px 1fr;
-  gap: 2rem;
-  align-items: start;
+  max-width: 760px;
 }
 
-.avatar {
-  width: 160px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 3rem;
-  font-weight: 800;
-  color: var(--accent, #f5c518);
-  background: linear-gradient(160deg, #2a2a2a, #161616);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
 
 h1 {
   margin: 0;
@@ -300,22 +284,6 @@ h1 {
 
 @media (max-width: 700px) {
   .grid { grid-template-columns: repeat(3, 1fr); }
-
-  .hero {
-    grid-template-columns: 1fr;
-    justify-items: center;
-    text-align: center;
-    gap: 1.25rem;
-  }
-
-  .avatar {
-    width: 120px;
-    font-size: 2.4rem;
-  }
-
-  .bio {
-    text-align: left;
-  }
 }
 
 @media (max-width: 500px) {
