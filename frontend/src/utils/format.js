@@ -33,16 +33,6 @@ export function formatDate(value) {
     : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
-// First letters of up to two words: "Christopher Nolan" → "CN"
-export function initials(name) {
-  return (name ?? '')
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase() ?? '')
-    .join('') || '?'
-}
-
 // Unix seconds → "YYYY-MM-DD" for <input type="date"> ('' if unknown)
 export function toDateInput(seconds) {
   if (seconds == null || seconds === '') return ''

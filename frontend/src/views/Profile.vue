@@ -3,7 +3,7 @@ import ArrowIcon from '../components/ArrowIcon.vue'
 import { ref, onMounted } from 'vue'
 import { apiFetch, errorMessage } from '../composables/auth'
 import { usePagedList } from '../composables/usePagedList'
-import { formatDate, initials } from '../utils/format'
+import { formatDate } from '../utils/format'
 
 // ─── Account ───────────────────────────────────────────────────
 
@@ -82,7 +82,6 @@ async function changePassword() {
     <template v-else>
       <!-- ─── Account ─── -->
       <div class="hero">
-        <div class="avatar">{{ initials(profile.username) }}</div>
         <div>
           <h1>
             {{ profile.username }}
@@ -173,24 +172,7 @@ async function changePassword() {
 /* ─── Account ─── */
 
 .hero {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
   margin-bottom: 2rem;
-}
-
-.avatar {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 88px;
-  height: 88px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: linear-gradient(145deg, #2a2a2a, #1a1a1a);
-  color: var(--accent, #f5c518);
-  font-size: 2rem;
-  font-weight: 800;
 }
 
 h1 {
@@ -421,12 +403,6 @@ h1 {
 @media (max-width: 500px) {
   .profile-page {
     padding: 1rem;
-  }
-
-  .avatar {
-    width: 64px;
-    height: 64px;
-    font-size: 1.5rem;
   }
 
   h1 {
