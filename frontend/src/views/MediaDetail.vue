@@ -29,6 +29,10 @@ const cursors = ref([0])
 const pageIndex = ref(0)
 const hasNext = ref(false)
 
+// Your own review of this title (you get one per title), or null.
+// Loaded separately because it could be on any page of the list.
+const myReview = ref(null)
+
 const newContent = ref('')
 const newRating = ref(8)
 const posting = ref(false)
@@ -36,6 +40,11 @@ const postError = ref('')
 
 const year = computed(() => toYear(media.value?.released_at))
 const hasPrev = computed(() => pageIndex.value > 0)
+
+// Your review is shown on its own above the list, so leave it out of the list
+const otherComments = computed(() =>
+  comments.value.filter((c) => c.comment_id !== myReview.value?.comment_id),
+)
 
 // ─── Loading ───────────────────────────────────────────────────
 
@@ -51,6 +60,7 @@ async function load(id) {
   media.value = null
   director.value = null
   comments.value = []
+  myReview.value = null
   resetCommentPaging()
 
   try {
@@ -70,6 +80,28 @@ async function load(id) {
 
   // Director + first page of reviews load in parallel; the page is already visible
   loadDirector(media.value.director_id, requestId)
+  loadComments()
+  loadMyReview()
+}
+
+async function loadMyReview() {
+  if (!isLoggedIn.value) {
+    myReview.value = null
+    return
+  }
+  const mediaId = media.value.media_id
+  try {
+    const res = await apiFetch(`/api/media/${mediaId}/comments/mine`)
+    if (media.value?.media_id !== mediaId) return   // already on another title
+    myReview.value = res.status === 200 ? await res.json() : null
+  } catch {
+    // not critical: the form shows, and the backend still refuses a second review
+  }
+}
+
+// After an edit or delete: refresh your review and the current page of the list
+function onReviewsChanged() {
+  loadMyReview()
   loadComments()
 }
 
@@ -167,7 +199,7 @@ async function postComment() {
 
     // Newest reviews are on page 1, so jump there to show it
     resetCommentPaging()
-    await loadComments()
+    await Promise.all([loadComments(), loadMyReview()])
   } catch (e) {
     postError.value = e.message
   } finally {
@@ -220,7 +252,13 @@ async function postComment() {
       <section class="reviews">
         <h2>Reviews</h2>
 
-        <form v-if="isLoggedIn" class="review-form" @submit.prevent="postComment">
+        <!-- One review per title: once you've written it, edit or delete it here -->
+        <div v-if="isLoggedIn && myReview" class="my-review">
+          <h3>Your review</h3>
+          <CommentList :comments="[myReview]" mine @changed="onReviewsChanged" />
+        </div>
+
+        <form v-else-if="isLoggedIn" class="review-form" @submit.prevent="postComment">
           <textarea
             v-model="newContent"
             rows="3"
@@ -254,7 +292,7 @@ async function postComment() {
 
         <!-- after an edit or delete, reload this page so it fills back up to 5
              (it steps back by itself if it's now empty) -->
-        <CommentList :comments="comments" :loading="commentsLoading" @changed="loadComments()" />
+        <CommentList :comments="otherComments" :loading="commentsLoading" @changed="onReviewsChanged" />
 
         <p v-if="commentsError" class="error">
           {{ commentsError }}
@@ -361,6 +399,19 @@ h1 {
 .reviews h2 {
   margin: 0 0 1rem;
   font-size: 1.3rem;
+}
+
+.my-review {
+  margin-bottom: 1.5rem;
+}
+
+.my-review h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.6;
 }
 
 .review-form {

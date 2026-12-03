@@ -44,6 +44,8 @@ func apiMux(h *handlers.Handler) *http.ServeMux {
 	// (ownership is checked inside the handlers)
 	mux.HandleFunc("GET /media/{mediaID}/comments", h.ListComments)
 	mux.HandleFunc("POST /media/{mediaID}/comments", h.ValidateToken(h.PostComment))
+	// "mine" is more specific than {commentID}, so it wins for that exact path
+	mux.HandleFunc("GET /media/{mediaID}/comments/mine", h.ValidateToken(h.GetMyComment))
 	mux.HandleFunc("GET /media/{mediaID}/comments/{commentID}", h.GetComment)
 	mux.HandleFunc("PUT /media/{mediaID}/comments/{commentID}", h.ValidateToken(h.PutComment))
 	mux.HandleFunc("DELETE /media/{mediaID}/comments/{commentID}", h.ValidateToken(h.DeleteComment))
