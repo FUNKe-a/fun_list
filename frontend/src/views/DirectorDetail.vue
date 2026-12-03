@@ -51,9 +51,9 @@ async function loadDirector(id) {
 // Load now, and again when going from /directors/1 to /directors/2
 watch(() => route.params.id, (id) => { if (id) loadDirector(id) }, { immediate: true })
 
-// ─── Filmography (paged, 12 per page: fills 6, 4, 3 and 2 columns evenly) ───
+// ─── Their media (paged, 12 per page: fills 6, 4, 3 and 2 columns evenly) ───
 
-const filmography = ref(null)   // template ref, to scroll back to the grid on page change
+const mediaSection = ref(null)   // template ref, to scroll back to the grid on page change
 
 const {
   items: media,
@@ -69,7 +69,7 @@ const {
 async function changePage(p) {
   goTo(p)
   await nextTick()
-  filmography.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  mediaSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 </script>
 
@@ -105,10 +105,10 @@ async function changePage(p) {
         </div>
       </div>
 
-      <!-- ─── Filmography ─── -->
-      <section ref="filmography" class="filmography">
+      <!-- ─── Media ─── -->
+      <section ref="mediaSection" class="media-section">
         <h2>
-          Filmography
+          Media
           <span v-if="total" class="count">{{ total }}</span>
           <RouterLink
             v-if="isStaff"
@@ -204,14 +204,14 @@ h1 {
   white-space: pre-wrap;
 }
 
-/* ─── Filmography ─── */
+/* ─── Media ─── */
 
-.filmography {
+.media-section {
   margin-top: 3rem;
   scroll-margin-top: 5rem;   /* when scrolled to, stop below the sticky header */
 }
 
-.filmography h2 {
+.media-section h2 {
   display: flex;
   align-items: baseline;
   gap: 0.6rem;
