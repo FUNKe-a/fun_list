@@ -105,11 +105,13 @@ async function handleLogout() {
       @click="toggleMobile"
     >
       <svg
-        class="icon"
-        :class="{ open: mobileOpen }"
         viewBox="0 0 24 24"
         width="24"
         height="24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
         aria-hidden="true"
       >
         <line x1="4" y1="6" x2="20" y2="6" />
@@ -306,23 +308,6 @@ async function handleLogout() {
   .menu-toggle[aria-expanded='true'] {
     background: rgba(255, 255, 255, 0.08);
   }
-
-  /* ☰ drawn as three SVG lines, in the text colour */
-  .icon line {
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    /* rotate around the middle of the 24×24 icon, not the SVG's top-left */
-    transform-box: view-box;
-    transform-origin: center;
-    transition: transform 0.2s, opacity 0.2s;
-  }
-
-  /* ☰ turns into ✕: the outer lines move to the middle (translateY runs
-     first, it's the right-most) and then rotate; the middle one fades out */
-  .icon.open line:nth-child(1) { transform: rotate(45deg) translateY(6px); }
-  .icon.open line:nth-child(2) { opacity: 0; }
-  .icon.open line:nth-child(3) { transform: rotate(-45deg) translateY(-6px); }
 
   /* Dims the page behind the menu; tapping it closes the menu */
   .backdrop {
