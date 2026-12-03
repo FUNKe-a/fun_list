@@ -32,3 +32,16 @@ body {
 a {
   color: var(--accent);
 }
+
+/* Header, page, footer stacked; the page grows so the footer sits at the
+   bottom of the window even when there's little content (e.g. login). */
+#app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;   /* phones: ignore the collapsing address bar */
+}
+
+#app > main {
+  flex: 1;
+}
