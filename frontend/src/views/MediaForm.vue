@@ -1,4 +1,5 @@
 <script setup>
+import ArrowIcon from '../components/ArrowIcon.vue'
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { apiFetch, errorMessage } from '../composables/auth'
@@ -95,14 +96,14 @@ const backTo = computed(() => (editId.value ? `/media/${editId.value}` : '/media
 
 <template>
   <section class="edit-page">
-    <RouterLink :to="backTo" class="back">← Back</RouterLink>
+    <RouterLink :to="backTo" class="back"><ArrowIcon direction="left" /> Back</RouterLink>
     <h1>{{ editId ? 'Edit media' : 'Add media' }}</h1>
 
     <p v-if="loading" class="message">Loading…</p>
 
     <div v-else-if="loadError" class="message">
       <p>{{ loadError }}</p>
-      <RouterLink to="/media">← Back to all media</RouterLink>
+      <RouterLink to="/media"><ArrowIcon direction="left" /> Back to all media</RouterLink>
     </div>
 
     <form v-else class="edit-form" @submit.prevent="save">

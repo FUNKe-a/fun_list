@@ -1,4 +1,5 @@
 <script setup>
+import ArrowIcon from '../components/ArrowIcon.vue'
 import { ref, onMounted } from 'vue'
 import { apiFetch, errorMessage } from '../composables/auth'
 import { usePagedList } from '../composables/usePagedList'
@@ -123,9 +124,9 @@ async function changePassword() {
             </ul>
 
             <nav v-if="totalPages > 1" class="pager">
-              <button class="button arrow" :disabled="page <= 1" @click="goTo(page - 1)">←</button>
+              <button class="button arrow" :disabled="page <= 1" @click="goTo(page - 1)"><ArrowIcon direction="left" /></button>
               <span>{{ page }} / {{ totalPages }}</span>
-              <button class="button arrow" :disabled="page >= totalPages" @click="goTo(page + 1)">→</button>
+              <button class="button arrow" :disabled="page >= totalPages" @click="goTo(page + 1)"><ArrowIcon direction="right" /></button>
             </nav>
           </template>
         </section>

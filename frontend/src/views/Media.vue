@@ -1,4 +1,5 @@
 <script setup>
+import ArrowIcon from '../components/ArrowIcon.vue'
 import { isStaff } from '../composables/auth'
 import { usePagedList } from '../composables/usePagedList'
 import MediaCard from '../components/MediaCard.vue'
@@ -31,9 +32,9 @@ const { items, total, page, totalPages, loading, error, goTo, reload } =
       </div>
 
       <nav v-if="totalPages > 1" class="pager">
-        <button class="pager-button" :disabled="page <= 1" @click="goTo(page - 1)">← Prev</button>
+        <button class="pager-button" :disabled="page <= 1" @click="goTo(page - 1)"><ArrowIcon direction="left" /> Prev</button>
         <span>Page {{ page }} of {{ totalPages }}</span>
-        <button class="pager-button" :disabled="page >= totalPages" @click="goTo(page + 1)">Next →</button>
+        <button class="pager-button" :disabled="page >= totalPages" @click="goTo(page + 1)">Next <ArrowIcon direction="right" /></button>
       </nav>
     </template>
   </section>

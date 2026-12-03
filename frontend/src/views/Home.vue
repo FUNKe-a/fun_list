@@ -1,4 +1,5 @@
 <script setup>
+import ArrowIcon from '../components/ArrowIcon.vue'
 import { usePerRow, useRowPager } from '../composables/useRowPager'
 import MediaCard from '../components/MediaCard.vue'
 import DirectorCard from '../components/DirectorCard.vue'
@@ -30,14 +31,14 @@ const rows = [
             :disabled="row.list.page.value <= 1 || row.list.loading.value"
             @click="row.list.prev"
           >
-            ←
+            <ArrowIcon direction="left" />
           </button>
           <button
             class="arrow"
             :disabled="row.list.page.value >= row.list.totalPages.value || row.list.loading.value"
             @click="row.list.next"
           >
-            →
+            <ArrowIcon direction="right" />
           </button>
         </div>
       </header>

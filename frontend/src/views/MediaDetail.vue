@@ -1,4 +1,5 @@
 <script setup>
+import ArrowIcon from '../components/ArrowIcon.vue'
 import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiFetch, user, isLoggedIn } from '../composables/auth'
@@ -253,12 +254,12 @@ async function deleteComment(comment) {
 
     <div v-else-if="error" class="message">
       <p>{{ error }}</p>
-      <RouterLink to="/media">← Back to all media</RouterLink>
+      <RouterLink to="/media"><ArrowIcon direction="left" /> Back to all media</RouterLink>
     </div>
 
     <template v-else-if="media">
       <div class="top-bar">
-        <RouterLink to="/media" class="back">← All media</RouterLink>
+        <RouterLink to="/media" class="back"><ArrowIcon direction="left" /> All media</RouterLink>
         <div class="staff-actions">
           <RouterLink v-if="isStaff" :to="`/media/${media.media_id}/edit`" class="staff-link">Edit</RouterLink>
           <StaffDeleteButton
@@ -380,13 +381,13 @@ async function deleteComment(comment) {
             class="arrow"
             :disabled="!hasPrev || commentsLoading"
             @click="prevPage"
-          >←</button>
+          ><ArrowIcon direction="left" /></button>
           <span>Page {{ pageIndex + 1 }}</span>
           <button
             class="arrow"
             :disabled="!hasNext || commentsLoading"
             @click="nextPage"
-          >→</button>
+          ><ArrowIcon direction="right" /></button>
         </nav>
       </section>
     </template>

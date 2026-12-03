@@ -1,4 +1,5 @@
 <script setup>
+import ArrowIcon from '../components/ArrowIcon.vue'
 import { ref, computed, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiFetch, isStaff } from '../composables/auth'
@@ -78,12 +79,12 @@ async function changePage(p) {
 
     <div v-else-if="error" class="message">
       <p>{{ error }}</p>
-      <RouterLink to="/directors">← Back to all directors</RouterLink>
+      <RouterLink to="/directors"><ArrowIcon direction="left" /> Back to all directors</RouterLink>
     </div>
 
     <template v-else-if="director">
       <div class="top-bar">
-        <RouterLink to="/directors" class="back">← All directors</RouterLink>
+        <RouterLink to="/directors" class="back"><ArrowIcon direction="left" /> All directors</RouterLink>
         <div class="staff-actions">
           <RouterLink v-if="isStaff" :to="`/directors/${director.director_id}/edit`" class="staff-link">Edit</RouterLink>
           <StaffDeleteButton
@@ -135,9 +136,9 @@ async function changePage(p) {
           </div>
 
           <nav v-if="totalPages > 1" class="pager">
-            <button class="pager-button" :disabled="page <= 1" @click="changePage(page - 1)">← Prev</button>
+            <button class="pager-button" :disabled="page <= 1" @click="changePage(page - 1)"><ArrowIcon direction="left" /> Prev</button>
             <span>Page {{ page }} of {{ totalPages }}</span>
-            <button class="pager-button" :disabled="page >= totalPages" @click="changePage(page + 1)">Next →</button>
+            <button class="pager-button" :disabled="page >= totalPages" @click="changePage(page + 1)">Next <ArrowIcon direction="right" /></button>
           </nav>
         </template>
       </section>

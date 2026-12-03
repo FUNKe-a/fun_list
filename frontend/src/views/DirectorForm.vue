@@ -1,4 +1,5 @@
 <script setup>
+import ArrowIcon from '../components/ArrowIcon.vue'
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { apiFetch, errorMessage } from '../composables/auth'
@@ -74,14 +75,14 @@ const backTo = computed(() => (editId.value ? `/directors/${editId.value}` : '/d
 
 <template>
   <section class="edit-page">
-    <RouterLink :to="backTo" class="back">← Back</RouterLink>
+    <RouterLink :to="backTo" class="back"><ArrowIcon direction="left" /> Back</RouterLink>
     <h1>{{ editId ? 'Edit director' : 'Add director' }}</h1>
 
     <p v-if="loading" class="message">Loading…</p>
 
     <div v-else-if="loadError" class="message">
       <p>{{ loadError }}</p>
-      <RouterLink to="/directors">← Back to all directors</RouterLink>
+      <RouterLink to="/directors"><ArrowIcon direction="left" /> Back to all directors</RouterLink>
     </div>
 
     <form v-else class="edit-form" @submit.prevent="save">
