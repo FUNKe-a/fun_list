@@ -15,8 +15,6 @@ import (
 )
 
 func main() {
-	configs.LoadEnvFile(".env")
-
 	db_conn := db.Init("data/data.db")
 	defer db_conn.Close()
 
