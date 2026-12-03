@@ -96,7 +96,7 @@ function deleteBlocked(u) {
               <th scope="col">Username</th>
               <th scope="col" class="email">Email</th>
               <th scope="col">Role</th>
-              <th scope="col"><span class="visually-hidden">Actions</span></th>
+              <th scope="col"></th>
             </tr>
           </thead>
           <tbody>
@@ -113,7 +113,6 @@ function deleteBlocked(u) {
                   :value="u.role"
                   :disabled="u.user_id === user?.id || saving[u.user_id]"
                   :title="u.user_id === user?.id ? 'You can\'t change your own role' : ''"
-                  :aria-label="`Role for ${u.username}`"
                   @change="changeRole(u, $event.target)"
                 >
                   <option v-for="r in ROLES" :key="r" :value="r">{{ r }}</option>
@@ -125,7 +124,6 @@ function deleteBlocked(u) {
                   class="danger"
                   :disabled="!!deleteBlocked(u) || saving[u.user_id]"
                   :title="deleteBlocked(u)"
-                  :aria-label="`Delete ${u.username}`"
                   @click="deleteUser(u)"
                 >
                   Delete
@@ -136,10 +134,10 @@ function deleteBlocked(u) {
         </table>
       </div>
 
-      <nav v-if="totalPages > 1" class="pager" aria-label="Pagination">
-        <button class="button arrow" :disabled="page <= 1" aria-label="Previous page" @click="goTo(page - 1)">←</button>
+      <nav v-if="totalPages > 1" class="pager">
+        <button class="button arrow" :disabled="page <= 1" @click="goTo(page - 1)">←</button>
         <span>{{ page }} / {{ totalPages }}</span>
-        <button class="button arrow" :disabled="page >= totalPages" aria-label="Next page" @click="goTo(page + 1)">→</button>
+        <button class="button arrow" :disabled="page >= totalPages" @click="goTo(page + 1)">→</button>
       </nav>
     </template>
   </section>
@@ -284,15 +282,6 @@ select:disabled {
 .danger:disabled {
   opacity: 0.3;
   cursor: default;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
 }
 
 .error {

@@ -14,7 +14,7 @@ const initial = computed(() => props.media.title?.trim()[0]?.toUpperCase() ?? '?
 
 <template>
   <RouterLink :to="`/media/${media.media_id}`" class="card">
-    <div class="poster" aria-hidden="true">{{ initial }}</div>
+    <div class="poster">{{ initial }}</div>
 
     <div class="info">
       <h3 class="title">{{ media.title }}</h3>

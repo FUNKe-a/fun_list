@@ -30,7 +30,7 @@ const { items, total, page, totalPages, loading, error, goTo, reload } =
         <MediaCard v-for="item in items" :key="item.media_id" :media="item" />
       </div>
 
-      <nav v-if="totalPages > 1" class="pager" aria-label="Pagination">
+      <nav v-if="totalPages > 1" class="pager">
         <button class="pager-button" :disabled="page <= 1" @click="goTo(page - 1)">← Prev</button>
         <span>Page {{ page }} of {{ totalPages }}</span>
         <button class="pager-button" :disabled="page >= totalPages" @click="goTo(page + 1)">Next →</button>

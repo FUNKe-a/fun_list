@@ -41,7 +41,7 @@ async function remove() {
     <button class="danger" :disabled="deleting" @click="remove">
       {{ deleting ? 'Deleting…' : 'Delete' }}
     </button>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="error" class="error">{{ error }}</p>
   </div>
 </template>
 

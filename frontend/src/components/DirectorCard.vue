@@ -17,7 +17,7 @@ const lifespan = computed(() => {
 
 <template>
   <RouterLink :to="`/directors/${director.director_id}`" class="card">
-    <div class="avatar" aria-hidden="true">{{ initials(director.name) }}</div>
+    <div class="avatar">{{ initials(director.name) }}</div>
 
     <div class="info">
       <h3 class="name">{{ director.name }}</h3>

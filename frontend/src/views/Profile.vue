@@ -81,7 +81,7 @@ async function changePassword() {
     <template v-else>
       <!-- ─── Account ─── -->
       <div class="hero">
-        <div class="avatar" aria-hidden="true">{{ initials(profile.username) }}</div>
+        <div class="avatar">{{ initials(profile.username) }}</div>
         <div>
           <h1>
             {{ profile.username }}
@@ -122,10 +122,10 @@ async function changePassword() {
               </li>
             </ul>
 
-            <nav v-if="totalPages > 1" class="pager" aria-label="Review pages">
-              <button class="button arrow" :disabled="page <= 1" aria-label="Previous page" @click="goTo(page - 1)">←</button>
+            <nav v-if="totalPages > 1" class="pager">
+              <button class="button arrow" :disabled="page <= 1" @click="goTo(page - 1)">←</button>
               <span>{{ page }} / {{ totalPages }}</span>
-              <button class="button arrow" :disabled="page >= totalPages" aria-label="Next page" @click="goTo(page + 1)">→</button>
+              <button class="button arrow" :disabled="page >= totalPages" @click="goTo(page + 1)">→</button>
             </nav>
           </template>
         </section>
@@ -147,8 +147,8 @@ async function changePassword() {
               <input v-model="confirmPassword" type="password" autocomplete="new-password" required />
             </label>
 
-            <p v-if="pwError" class="error" role="alert">{{ pwError }}</p>
-            <p v-if="pwDone" class="success" role="status">
+            <p v-if="pwError" class="error">{{ pwError }}</p>
+            <p v-if="pwDone" class="success">
               Password changed. You've been logged out on your other devices.
             </p>
 

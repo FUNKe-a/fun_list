@@ -271,7 +271,7 @@ async function deleteComment(comment) {
 
       <!-- ─── Top: poster + info ─── -->
       <div class="hero">
-        <div class="poster placeholder" aria-hidden="true">{{ initial }}</div>
+        <div class="poster placeholder">{{ initial }}</div>
 
         <div class="details">
           <h1>
@@ -348,7 +348,7 @@ async function deleteComment(comment) {
               class="review-form edit"
               @submit.prevent="saveEdit(c)"
             >
-              <textarea v-model="editContent" rows="3" maxlength="2000" required aria-label="Your review" />
+              <textarea v-model="editContent" rows="3" maxlength="2000" required />
               <div class="form-row">
                 <label class="rating-select">
                   Rating
@@ -375,18 +375,16 @@ async function deleteComment(comment) {
           <button class="link-button retry" @click="loadComments()">Retry</button>
         </p>
 
-        <nav v-if="hasPrev || hasNext" class="pager" aria-label="Review pages">
+        <nav v-if="hasPrev || hasNext" class="pager">
           <button
             class="arrow"
             :disabled="!hasPrev || commentsLoading"
-            aria-label="Previous page"
             @click="prevPage"
           >←</button>
           <span>Page {{ pageIndex + 1 }}</span>
           <button
             class="arrow"
             :disabled="!hasNext || commentsLoading"
-            aria-label="Next page"
             @click="nextPage"
           >→</button>
         </nav>

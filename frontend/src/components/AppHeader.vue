@@ -68,7 +68,7 @@ async function handleLogout() {
     <RouterLink to="/" class="logo">FunList</RouterLink>
 
     <!-- ─── Desktop ─── -->
-    <nav class="tabs" aria-label="Main">
+    <nav class="tabs">
       <RouterLink to="/media" class="tab">Media</RouterLink>
       <RouterLink to="/directors" class="tab">Directors</RouterLink>
       <RouterLink v-if="user?.role === 'admin'" to="/users" class="tab">Users</RouterLink>
@@ -79,17 +79,15 @@ async function handleLogout() {
       <div v-if="isLoggedIn" ref="menuRef" class="user-menu">
         <button
           class="account-button"
-          aria-haspopup="menu"
-          :aria-expanded="menuOpen"
           @click="toggleMenu"
         >
           <span class="username">{{ user.username }}</span>
           <span class="caret" :class="{ open: menuOpen }">▾</span>
         </button>
 
-        <div v-if="menuOpen" class="dropdown" role="menu">
-          <RouterLink to="/profile" class="dropdown-item" role="menuitem">Profile</RouterLink>
-          <button class="dropdown-item" role="menuitem" @click="handleLogout">Log out</button>
+        <div v-if="menuOpen" class="dropdown">
+          <RouterLink to="/profile" class="dropdown-item">Profile</RouterLink>
+          <button class="dropdown-item" @click="handleLogout">Log out</button>
         </div>
       </div>
 
@@ -99,9 +97,7 @@ async function handleLogout() {
     <!-- ─── Phones ─── -->
     <button
       class="menu-toggle"
-      :aria-expanded="mobileOpen"
-      aria-controls="mobile-menu"
-      :aria-label="mobileOpen ? 'Close menu' : 'Open menu'"
+      :class="{ active: mobileOpen }"
       @click="toggleMobile"
     >
       <svg
@@ -112,7 +108,6 @@ async function handleLogout() {
         stroke="currentColor"
         stroke-width="2"
         stroke-linecap="round"
-        aria-hidden="true"
       >
         <line x1="4" y1="6" x2="20" y2="6" />
         <line x1="4" y1="12" x2="20" y2="12" />
@@ -120,10 +115,10 @@ async function handleLogout() {
       </svg>
     </button>
 
-    <div v-if="mobileOpen" class="backdrop" aria-hidden="true" @click="closeMenus" />
+    <div v-if="mobileOpen" class="backdrop" @click="closeMenus" />
 
     <div v-if="mobileOpen" id="mobile-menu" class="mobile-menu">
-      <nav class="mobile-links" aria-label="Main">
+      <nav class="mobile-links">
         <RouterLink to="/media" class="mobile-link">Media</RouterLink>
         <RouterLink to="/directors" class="mobile-link">Directors</RouterLink>
         <RouterLink v-if="user?.role === 'admin'" to="/users" class="mobile-link">Users</RouterLink>
@@ -305,7 +300,7 @@ async function handleLogout() {
   }
 
   .menu-toggle:hover,
-  .menu-toggle[aria-expanded='true'] {
+  .menu-toggle.active {
     background: rgba(255, 255, 255, 0.08);
   }
 

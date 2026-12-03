@@ -106,7 +106,7 @@ const backTo = computed(() => (editId.value ? `/media/${editId.value}` : '/media
     </div>
 
     <form v-else class="edit-form" @submit.prevent="save">
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <p v-if="error" class="error">{{ error }}</p>
 
       <label class="field">
         <span>Title</span>

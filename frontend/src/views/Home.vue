@@ -16,9 +16,9 @@ const rows = [
 
 <template>
   <section class="home-page">
-    <section v-for="row in rows" :key="row.key" class="row" :aria-labelledby="`${row.key}-heading`">
+    <section v-for="row in rows" :key="row.key" class="row">
       <header class="row-header">
-        <h2 :id="`${row.key}-heading`">
+        <h2>
           <RouterLink :to="row.to">{{ row.title }}</RouterLink>
         </h2>
         <span v-if="row.list.total.value" class="count">{{ row.list.total.value }}</span>
@@ -28,7 +28,6 @@ const rows = [
           <button
             class="arrow"
             :disabled="row.list.page.value <= 1 || row.list.loading.value"
-            :aria-label="`Previous ${row.title.toLowerCase()}`"
             @click="row.list.prev"
           >
             ←
@@ -36,7 +35,6 @@ const rows = [
           <button
             class="arrow"
             :disabled="row.list.page.value >= row.list.totalPages.value || row.list.loading.value"
-            :aria-label="`Next ${row.title.toLowerCase()}`"
             @click="row.list.next"
           >
             →

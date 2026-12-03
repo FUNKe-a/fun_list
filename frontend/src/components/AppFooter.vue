@@ -11,7 +11,7 @@ const year = new Date().getFullYear()
         <RouterLink to="/" class="logo">FunList</RouterLink>
       </div>
 
-      <nav class="links" aria-label="Footer">
+      <nav class="links">
         <div class="group">
           <h2>Browse</h2>
           <RouterLink to="/media">Media</RouterLink>

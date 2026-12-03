@@ -96,7 +96,7 @@ async function changePage(p) {
 
       <!-- ─── Top: avatar + info ─── -->
       <div class="hero">
-        <div class="avatar" aria-hidden="true">{{ initials(director.name) }}</div>
+        <div class="avatar">{{ initials(director.name) }}</div>
 
         <div class="details">
           <h1>{{ director.name }}</h1>
@@ -134,7 +134,7 @@ async function changePage(p) {
             <MediaCard v-for="item in media" :key="item.media_id" :media="item" />
           </div>
 
-          <nav v-if="totalPages > 1" class="pager" aria-label="Filmography pages">
+          <nav v-if="totalPages > 1" class="pager">
             <button class="pager-button" :disabled="page <= 1" @click="changePage(page - 1)">← Prev</button>
             <span>Page {{ page }} of {{ totalPages }}</span>
             <button class="pager-button" :disabled="page >= totalPages" @click="changePage(page + 1)">Next →</button>
