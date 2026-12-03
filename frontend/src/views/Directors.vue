@@ -70,7 +70,7 @@ const { items, total, page, totalPages, loading, error, goTo, reload } =
 /* As many 180px+ columns as fit */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 1rem;
   transition: opacity 0.15s;
 }
@@ -119,7 +119,7 @@ const { items, total, page, totalPages, loading, error, goTo, reload } =
   }
 
   .grid {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
     gap: 0.75rem;
   }
 }
