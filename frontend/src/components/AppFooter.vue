@@ -9,7 +9,6 @@ const year = new Date().getFullYear()
     <div class="inner">
       <div class="brand">
         <RouterLink to="/" class="logo">FunList</RouterLink>
-        <p class="tagline">Rate and review films, and find out who made them.</p>
       </div>
 
       <nav class="links" aria-label="Footer">
