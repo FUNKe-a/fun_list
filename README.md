@@ -6,15 +6,15 @@ Webpage for reviewing media made by directors.
 
 Deploy via the container image.
 ```
-ghcr.io/FUNKe-a/funlist:latest
+ghcr.io/funke-a/fun_list:latest
 ```
 
 ## configuration
 
 environment variables:
-| VAR  | DESC                           |
-|------|--------------------------------|
-| PORT | port used inside the container |
+| VAR  | DESC                           | DEFAULT |
+|------|--------------------------------|---------|
+| PORT | port used inside the container |  6969   |
 
 volumes:
 | VOL       | DESC             |

@@ -26,7 +26,7 @@ func Addr() string {
 	return ":" + strconv.Itoa(port)
 }
 
-const jwtPrivateKeyPath = "keys/private.pem"
+const jwtPrivateKeyPath = "data/keys/private.pem"
 
 func ParseJWTKeys() (*rsa.PrivateKey, *rsa.PublicKey) {
 	pemBytes, err := os.ReadFile(jwtPrivateKeyPath)
