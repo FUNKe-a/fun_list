@@ -12,7 +12,7 @@ dev-web:
 	cd frontend && pnpm run dev
 
 release:
-	mkdir release && mkdir release/keys
+	mkdir release && mkdir release/keys && mkdir release/data
 	mkdir release/sqlc && cp -r backend/sqlc/migrations release/sqlc
 	cd frontend && pnpm run build
 	mkdir release/frontend && cp -r frontend/dist release/frontend
