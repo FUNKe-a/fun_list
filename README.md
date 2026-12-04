@@ -12,9 +12,9 @@ ghcr.io/FUNKe-a/funlist:latest
 ## configuration
 
 environment variables:
-| VAR  | DESC                           |
-|------|--------------------------------|
-| PORT | port used inside the container |
+| VAR  | DESC                           | DEFAULT |
+|------|--------------------------------|---------|
+| PORT | port used inside the container |  6969   |
 
 volumes:
 | VOL       | DESC             |
