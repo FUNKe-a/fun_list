@@ -1,0 +1,848 @@
+openapi: 3.0.3
+info:
+  title: FunList API
+  version: 1.0.0
+  description: |
+    REST API for rating movies and their directors.
+
+    **Authentication.** Login and register set two HttpOnly cookies:
+    `access_token` (JWT, valid 10 minutes, path `/`) and `refresh_token`
+    (valid 24 hours, path `/api/auth`). When a request answers 401, call
+    `POST /auth/refresh` to rotate the tokens, then retry.
+
+    **Roles**, lowest to highest: `user` → `moderator` → `admin`. Each role can
+    do everything the roles below it can.
+
+    **Dates** (`released_at`, `date_of_birth`, `date_of_death`, `created_at`)
+    are Unix timestamps in seconds.
+
+servers:
+  - url: /api
+
+tags:
+  - name: Auth
+  - name: Profile
+  - name: Directors
+  - name: Media
+  - name: Comments
+  - name: Users
+
+paths:
+  # ─── Auth ─────────────────────────────────────────────────────
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Create an account and log in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              additionalProperties: false
+              properties:
+                username: { type: string, minLength: 3 }
+                password: { type: string, minLength: 8, maxLength: 72 }
+                email: { type: string }
+      responses:
+        '201':
+          description: Account created; auth cookies are set
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/AuthCookies' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409':
+          description: Username already taken
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              additionalProperties: false
+              properties:
+                username: { type: string }
+                password: { type: string }
+      responses:
+        '200':
+          description: Logged in; auth cookies are set
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/AuthCookies' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: Incorrect username or password
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate the refresh token and issue a new access token
+      security:
+        - refreshCookie: []
+      responses:
+        '200':
+          description: New tokens are set
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/AuthCookies' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionUser' }
+        '401':
+          description: Refresh token missing, invalid or expired; cookies are cleared
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Log out
+      description: Deletes the refresh token on the server and clears both cookies.
+      security: []
+      responses:
+        '204': { description: Logged out }
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Who is logged in (from the access token)
+      security:
+        - accessCookie: []
+      responses:
+        '200':
+          description: The logged-in user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionUser' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # ─── Profile ──────────────────────────────────────────────────
+
+  /me:
+    get:
+      tags: [Profile]
+      summary: The logged-in user's profile
+      description: The role is read from the database, so it is current even if the access token is older.
+      security:
+        - accessCookie: []
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/comments:
+    get:
+      tags: [Profile]
+      summary: The logged-in user's reviews, newest first
+      security:
+        - accessCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: One page of reviews
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageInfo'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/MyComment' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/password:
+    put:
+      tags: [Profile]
+      summary: Change password
+      description: |
+        Logs the user out on every other device and starts a new session
+        here, so new auth cookies are set.
+      security:
+        - accessCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              additionalProperties: false
+              properties:
+                current_password: { type: string }
+                new_password: { type: string, minLength: 8, maxLength: 72 }
+      responses:
+        '204':
+          description: Password changed
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/AuthCookies' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422':
+          description: Current password is incorrect, or the new one is invalid
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidationErrors' }
+
+  # ─── Directors ────────────────────────────────────────────────
+
+  /directors:
+    get:
+      tags: [Directors]
+      summary: List directors
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: One page of directors
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageInfo'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/Director' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    post:
+      tags: [Directors]
+      summary: Create a director (moderator, admin)
+      security:
+        - accessCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DirectorInput' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Director' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /directors/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Directors]
+      summary: Get a director
+      security: []
+      responses:
+        '200':
+          description: The director
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Director' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Directors]
+      summary: Replace a director (moderator, admin)
+      description: Optional fields left out of the body become null.
+      security:
+        - accessCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DirectorInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Director' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Directors]
+      summary: Delete a director (moderator, admin)
+      security:
+        - accessCookie: []
+      responses:
+        '204': { description: Deleted }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: The director still has media; delete or reassign it first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /directors/{id}/media:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Directors]
+      summary: List a director's media, newest first
+      description: Media without a release date come last.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: One page of media
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageInfo'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/Media' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ─── Media ────────────────────────────────────────────────────
+
+  /media:
+    get:
+      tags: [Media]
+      summary: List media
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: One page of media
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageInfo'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/Media' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    post:
+      tags: [Media]
+      summary: Create media (moderator, admin)
+      security:
+        - accessCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MediaInput' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Media' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422':
+          description: Invalid fields, or the director does not exist
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ValidationErrors'
+                  - $ref: '#/components/schemas/Error'
+
+  /media/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Media]
+      summary: Get media
+      security: []
+      responses:
+        '200':
+          description: The media
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Media' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Media]
+      summary: Replace media (moderator, admin)
+      description: Optional fields left out of the body become null.
+      security:
+        - accessCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MediaInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Media' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: Invalid fields, or the director does not exist
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ValidationErrors'
+                  - $ref: '#/components/schemas/Error'
+    delete:
+      tags: [Media]
+      summary: Delete media and all of its reviews (moderator, admin)
+      security:
+        - accessCookie: []
+      responses:
+        '204': { description: Deleted }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ─── Comments ─────────────────────────────────────────────────
+
+  /media/{mediaID}/comments:
+    parameters:
+      - $ref: '#/components/parameters/MediaId'
+    get:
+      tags: [Comments]
+      summary: List a media's reviews, newest first
+      description: |
+        Cursor paging. For the first page omit `before` (or send 0); for the
+        next page send the `next_before` value from the previous answer.
+      security: []
+      parameters:
+        - name: before
+          in: query
+          description: Return reviews with a comment_id lower than this
+          schema: { type: integer, format: int64, minimum: 0, default: 0 }
+        - name: page_size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: One page of reviews
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [comments, next_before]
+                properties:
+                  comments:
+                    type: array
+                    items: { $ref: '#/components/schemas/Comment' }
+                  next_before:
+                    type: integer
+                    format: int64
+                    nullable: true
+                    description: Cursor for the next page; null when this page wasn't full
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Comments]
+      summary: Review a media (logged in)
+      security:
+        - accessCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommentInput' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /media/{mediaID}/comments/{commentID}:
+    parameters:
+      - $ref: '#/components/parameters/MediaId'
+      - name: commentID
+        in: path
+        required: true
+        schema: { type: integer, format: int64, minimum: 1 }
+    get:
+      tags: [Comments]
+      summary: Get a review
+      description: 404 if the review belongs to a different media than the one in the URL.
+      security: []
+      responses:
+        '200':
+          description: The review
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Comments]
+      summary: Edit your own review
+      security:
+        - accessCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommentInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Not your review
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Comments]
+      summary: Delete a review (owner, moderator, admin)
+      security:
+        - accessCookie: []
+      responses:
+        '204': { description: Deleted }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Not your review, and you're not a moderator or admin
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ─── Users ────────────────────────────────────────────────────
+
+  /users:
+    get:
+      tags: [Users]
+      summary: List users (admin)
+      security:
+        - accessCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: One page of users
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageInfo'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /users/{id}/role:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Users]
+      summary: Change a user's role (admin)
+      description: |
+        The user's access token picks up the new role on its next refresh,
+        i.e. within 10 minutes. You can't change your own role.
+      security:
+        - accessCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              additionalProperties: false
+              properties:
+                role: { $ref: '#/components/schemas/Role' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: You can't change your own role
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /users/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    delete:
+      tags: [Users]
+      summary: Delete a user and their reviews (admin)
+      description: |
+        Also logs them out everywhere. Admins can't be deleted (demote them
+        first), and you can't delete yourself.
+      security:
+        - accessCookie: []
+      responses:
+        '204': { description: Deleted }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Tried to delete yourself or an admin
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+components:
+  securitySchemes:
+    accessCookie:
+      type: apiKey
+      in: cookie
+      name: access_token
+      description: JWT set by login, register and refresh; valid 10 minutes
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+      description: Opaque token, sent only to /api/auth/*; valid 24 hours
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    MediaId:
+      name: mediaID
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: page_size
+      in: query
+      description: Values above 100 are treated as 100
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  headers:
+    Location:
+      description: URL of the created resource
+      schema: { type: string }
+    AuthCookies:
+      description: '`access_token` and `refresh_token` (HttpOnly, Secure, SameSite=Lax)'
+      schema: { type: string }
+
+  responses:
+    BadRequest:
+      description: Malformed JSON, unknown fields, or an invalid path/query value
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Not logged in, or the access token expired (call /auth/refresh)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Your role isn't allowed to do this
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ValidationError:
+      description: One or more fields are invalid
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ValidationErrors' }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, example: media not found }
+
+    ValidationErrors:
+      type: object
+      required: [errors]
+      properties:
+        errors:
+          type: array
+          items: { type: string }
+          example: [Title is required.]
+
+    PageInfo:
+      type: object
+      required: [items, total, page, page_size]
+      properties:
+        total: { type: integer, format: int64 }
+        page: { type: integer, format: int64 }
+        page_size: { type: integer, format: int64 }
+
+    Role:
+      type: string
+      enum: [user, moderator, admin]
+
+    SessionUser:
+      type: object
+      required: [id, username, role]
+      properties:
+        id: { type: integer, format: int64 }
+        username: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+
+    User:
+      type: object
+      required: [user_id, username, email, role]
+      properties:
+        user_id: { type: integer, format: int64 }
+        username: { type: string }
+        email: { type: string, nullable: true }
+        role: { $ref: '#/components/schemas/Role' }
+
+    Director:
+      type: object
+      required: [director_id, name, date_of_birth, date_of_death, biography]
+      properties:
+        director_id: { type: integer, format: int64 }
+        name: { type: string }
+        date_of_birth: { type: integer, format: int64, nullable: true }
+        date_of_death: { type: integer, format: int64, nullable: true }
+        biography: { type: string, nullable: true }
+
+    DirectorInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1 }
+        date_of_birth: { type: integer, format: int64, nullable: true }
+        date_of_death:
+          type: integer
+          format: int64
+          nullable: true
+          description: Can't be before date_of_birth
+        biography: { type: string, nullable: true }
+
+    Media:
+      type: object
+      required: [media_id, title, director_id, released_at, synopsis]
+      properties:
+        media_id: { type: integer, format: int64 }
+        title: { type: string }
+        director_id: { type: integer, format: int64 }
+        released_at: { type: integer, format: int64, nullable: true }
+        synopsis: { type: string, nullable: true }
+
+    MediaInput:
+      type: object
+      required: [title, director_id]
+      properties:
+        title: { type: string, minLength: 1 }
+        director_id: { type: integer, format: int64, minimum: 1 }
+        released_at: { type: integer, format: int64, nullable: true }
+        synopsis: { type: string, nullable: true }
+
+    Comment:
+      type: object
+      required: [comment_id, user_id, media_id, content, rating, created_at, username]
+      properties:
+        comment_id: { type: integer, format: int64 }
+        user_id: { type: integer, format: int64 }
+        media_id: { type: integer, format: int64 }
+        content: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 10 }
+        created_at: { type: integer, format: int64 }
+        username: { type: string }
+
+    MyComment:
+      type: object
+      required: [comment_id, media_id, content, rating, created_at, media_title]
+      properties:
+        comment_id: { type: integer, format: int64 }
+        media_id: { type: integer, format: int64 }
+        content: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 10 }
+        created_at: { type: integer, format: int64 }
+        media_title: { type: string }
+
+    CommentInput:
+      type: object
+      required: [content, rating]
+      additionalProperties: false
+      properties:
+        content: { type: string, minLength: 1, maxLength: 2000 }
+        rating: { type: integer, minimum: 1, maximum: 10 }
+
